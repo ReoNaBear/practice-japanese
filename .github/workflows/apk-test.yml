@@ -3,7 +3,7 @@ name: APK test
 on:
   push:
     branches: [main]
-    paths: ['android/**', 'capacitor.config.json', 'src/lib/native.ts', 'src/lib/audio.ts', 'scripts/apk-test.mjs', 'scripts/build-apk.mjs', '.github/workflows/apk-test.yml']
+    paths: ['android/**', 'capacitor.config.json', 'src/**', 'public/**', 'index.html', 'package-lock.json', 'scripts/apk-test.mjs', 'scripts/build-apk.mjs', '.github/workflows/apk-test.yml']
   workflow_dispatch:
 
 permissions:
