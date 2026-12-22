@@ -44,7 +44,7 @@ for (const w of jm.words) {
   for (const k of w.kanji) dict[k.text] ??= dict[src]
   if (!w.kanji.length || w.sense.some(x => x.misc.includes('uk'))) for (const k of w.kana) dict[k.text] ??= dict[src]
 }
-for (const n of [5, 4]) for (const l of fs.readFileSync(`content/vocab/n${n}.txt`, 'utf8').split('\n')) if (l.includes('|')) { const [j, z] = l.split('|'); dict[j.replace(/([一-龯々ヶ]+)\[[^\]]+\]/g, '$1')] = z }
+for (const n of [5, 4, 3]) for (const l of fs.readFileSync(`content/vocab/n${n}.txt`, 'utf8').split('\n')) if (l.includes('|')) { const [j, z] = l.split('|'); dict[j.replace(/([一-龯々ヶ]+)\[[^\]]+\]/g, '$1')] = z }
 for (const [a, b] of [['煙草', '香菸'], ['黃油', '奶油'], ['出租車', '計程車'], ['姐姐', '姊姊'], ['米，公尺', '公尺'], ['土豆', '馬鈴薯'], ['公共汽車', '公車']]) for (const k in dict) if (dict[k].includes(a)) dict[k] = dict[k].split(a).join(b)
 fs.writeFileSync('public/data/zhdict.json', JSON.stringify(dict))
 console.log('筆順', Object.keys(strokes).length, '中文字典', Object.keys(dict).length, fs.statSync('public/data/zhdict.json').size)

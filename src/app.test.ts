@@ -28,7 +28,7 @@ describe('假名', () => {
     expect(align('夜空', 'よぞら')).toBe('夜空[よぞら]')
   })
 })
-const sets: Lesson[] = [5, 4].flatMap(n => JSON.parse(fs.readFileSync(`public/data/vocab/n${n}.json`, 'utf8')))
+const sets: Lesson[] = [5, 4, 3].flatMap(n => JSON.parse(fs.readFileSync(`public/data/vocab/n${n}.json`, 'utf8')))
 describe('課程內容', () => {
   it('五十音課的例字只用已經教過的假名', () => {
     for (const st of stages.slice(0, 2)) {

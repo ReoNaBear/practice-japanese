@@ -77,7 +77,7 @@ for (const l of [...stages[0].lessons, ...stages[1].lessons]) for (const k of l.
 // JLPT 單字:依主題分組手寫,用到才下載
 fs.mkdirSync('public/data/vocab', { recursive: true })
 const vocab = {}
-for (const n of [5, 4]) {
+for (const n of [5, 4, 3]) {
   const sets = []
   for (const l of lines(`vocab/n${n}`)) {
     if (l.startsWith('# ')) sets.push({ id: `v${n}-${sets.length + 1}`, title: l.slice(2), tip: '', words: [], sents: [] })
@@ -109,7 +109,7 @@ const PRICES = [[100, 150, 180, 200, 280, 300, 350, 400, 480, 500, 580, 600, 650
 const prices = PRICES.map(g => g.map(n => ({ n, ...item(yen(n), `${n.toLocaleString('en-US')} 日圓`) })))
 // 資料檔的版本:內容有變,手機才會抓新的
 const ver = crypto.createHash('sha1')
-for (const f of ['public/data/zhdict.json', 'public/data/vocab/n5.json', 'public/data/vocab/n4.json']) ver.update(fs.readFileSync(f))
+for (const f of ['public/data/zhdict.json', 'public/data/vocab/n5.json', 'public/data/vocab/n4.json', 'public/data/vocab/n3.json']) ver.update(fs.readFileSync(f))
 const course = { ver: ver.digest('hex').slice(0, 8), signs, allergens, phrases, prices, vocab, stages, folk, songs, kanaAudio }
 fs.writeFileSync('src/data/course.json', JSON.stringify(course))
 fs.writeFileSync('content/audio-list.json', JSON.stringify(Object.fromEntries(audio), null, 0))

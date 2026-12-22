@@ -16,7 +16,7 @@ function Offline() {
     try { await downloadAll((a, b) => { if (!dead.current) setN([a, b]) }, () => dead.current || halt.current); if (!dead.current) setSt('idle') } catch { if (!dead.current) setSt('bad') }
   }
   const full = !!n && n[0] >= n[1]
-  return <div className="card"><h2>下載到手機，沒網路也能用</h2><p>把全部的發音和歌詞字典存起來，大約 55 MB，建議連 Wi-Fi。出國前按一次就好。</p>
+  return <div className="card"><h2>下載到手機，沒網路也能用</h2><p>把全部的發音和歌詞字典存起來，大約 65 MB，建議連 Wi-Fi。出國前按一次就好。</p>
     {n && <><div className="bar" role="progressbar" aria-label="下載進度" aria-valuenow={Math.floor((n[0] / n[1]) * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${(n[0] / n[1]) * 100}%` }} /></div><p className="muted">{full ? '全部下載好了，可以放心出門。' : `已經存好 ${n[0]} 個，共 ${n[1]} 個檔案`}</p></>}
     {st === 'bad' && <p className="note warn" role="alert">有些檔案沒有下載成功。確認網路和手機空間後，再按一次會接著下載。</p>}
     {!full && (st === 'run' ? <button className="btn plain" onClick={() => { halt.current = true }}>先暫停</button> : <button className="btn" onClick={run}>{n && n[0] > 20 ? '繼續下載' : '開始下載'}</button>)}

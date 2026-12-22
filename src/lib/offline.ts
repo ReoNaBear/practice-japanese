@@ -13,7 +13,7 @@ export async function dropOldData() {
 }
 /** 全部要存進手機的檔案,依快取名稱分組 */
 async function wanted(): Promise<[string, string][]> {
-  const data = ['zhdict.json', 'vocab/n5.json', 'vocab/n4.json'].map(dataUrl)
+  const data = ['zhdict.json', 'vocab/n5.json', 'vocab/n4.json', 'vocab/n3.json'].map(dataUrl)
   const sets = (await Promise.all(data.slice(1).map(async u => { const r = (await caches.match(u)) ?? (await fetch(u)); if (!r.ok) throw new Error('下載失敗'); return r.json() as Promise<Lesson[]> }))).flat()
   const items = [...lessons.flatMap(l => [...l.words, ...l.sents, ...(l.talk ?? [])]), ...songs.flatMap(s => s.words), ...folk.flatMap(f => f.lines), ...sets.flatMap(s => s.words), ...signs, ...allergens, ...prices.flat(), ...Object.values(phrases)]
   const ids = new Set([...items.map(w => w.a), ...Object.values(kanaAudio)].filter(Boolean))

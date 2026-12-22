@@ -123,7 +123,7 @@ const flows = {
     return `題數 ${n}`
   },
   async 每種課都能走完() {
-    const ids = ['h11', 'k1', 'k12', 'li8', 'li-pitch', 'ta1', 'gr-te', 'st2', 'ly22', 'n4-6', 'n1-1', 'v5-1', 'v4-41']
+    const ids = ['h11', 'k1', 'k12', 'li8', 'li-pitch', 'ta1', 'gr-te', 'st2', 'ly22', 'n4-6', 'n1-1', 'v5-1', 'v4-41', 'v3-1', 'v3-61']
     await Promise.all(ids.map(async id => {
       const p = await open('lesson/' + id)
       await toQuiz(p, async i => { await noOverflow(p, id); if (id === 'li8' && i === 10) await shot(p, 'sentence') })
@@ -239,7 +239,7 @@ const flows = {
     await click(p, '開始下載')
     await p.waitForFunction(() => document.body.innerText.includes('全部下載好了'), { timeout: 60000, polling: 300 })
     await shot(p, 'offline'); await p.setOfflineMode(true)
-    for (const h of ['lesson/v4-41', 'import']) { await p.goto(URL0 + '#' + h); await p.reload(); await p.waitForSelector('main') }
+    for (const h of ['lesson/v3-61', 'import']) { await p.goto(URL0 + '#' + h); await p.reload(); await p.waitForSelector('main') }
     const id = JSON.parse(fs.readFileSync('src/data/course.json', 'utf8')).prices[2][3].a
     const t = await p.evaluate(async id => { const a = new Audio(`./audio/${id}.mp3`); await a.play(); for (let i = 0; i < 50 && a.currentTime < 0.3; i++) await new Promise(r => setTimeout(r, 100)); return [a.currentTime, a.duration, a.readyState, a.error?.message] }, id)
     assert(t[0] >= 0.3, '斷網後沒有聲音 ' + t)

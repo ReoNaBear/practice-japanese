@@ -20,12 +20,12 @@ for (const w of [...lessons.flatMap(l => l.words), ...songs.flatMap(s => s.words
 
 /** 會話句子,小抄收藏用 */
 export const sentIndex = new Map<string, Item>(lessons.flatMap(l => l.sents).map(s => [s.j, s]))
-export type Phase = { n: number; name: string; goal: string; ids: string[]; level?: 5 | 4 }
+export type Phase = { n: number; name: string; goal: string; ids: string[]; level?: 5 | 4 | 3 }
 export const PHASES: Phase[] = [
   { n: 1, name: '看懂假名、旅行能溝通', goal: '看得懂日文字母，會打招呼、買東西、點餐和問路', ids: ['h', 'k', 'li', 'ta', 'st'] },
   { n: 2, name: 'N5 打基礎', goal: '自己說出完整的句子，聽懂歌裡常出現的字', ids: ['gr', 'ly'], level: 5 },
   { n: 3, name: 'N4 日常對話', goal: '聊經驗和打算，聽得懂簡單敬語', ids: ['n4'], level: 4 },
-  { n: 4, name: 'N3 生活文章', goal: '看懂公告、新聞標題和日劇常用說法', ids: ['n3'] },
+  { n: 4, name: 'N3 生活文章', goal: '看懂公告、新聞標題和日劇常用說法', ids: ['n3'], level: 3 },
   { n: 5, name: 'N2 新聞和正式文章', goal: '看懂書面語和細膩的語氣', ids: ['n2'] },
   { n: 6, name: 'N1 文學和評論', goal: '讀懂古雅的說法、演歌和小說', ids: ['n1'] },
 ]
