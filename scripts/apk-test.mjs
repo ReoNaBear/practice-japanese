@@ -69,6 +69,18 @@ await test('歌詞解析', async () => {
   await js(`(()=>{const s=(e,v)=>{Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value').set.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}))};s(document.querySelector('input'),'測試歌');s(document.querySelector('textarea'),'春風がそっと頬を包む')})()`)
   await click('開始整理歌詞'); await until(() => js(`[...document.querySelectorAll('rt')].some(x=>x.textContent==='はるかぜ')`), '沒有標出唸法', 60); shot('lyrics')
 })
+await test('唸自己貼的歌詞(系統語音)', async () => {
+  const T = `window.Capacitor.Plugins.TextToSpeech`
+  log('  支援日文 ' + await js(T + `.isLanguageSupported({lang:'ja-JP'}).then(r=>r.supported)`))
+  const r = await js(`(async()=>{const t=Date.now();await ${T}.speak({text:'春風が吹く',lang:'ja-JP',rate:0.85});return Date.now()-t})()`)
+  assert(r > 400, '太快結束,可能沒有唸 ' + r); return r + 'ms'
+}, false)
+await test('跟唱會一句一句往下走', async () => {
+  await js(`(()=>{const s=JSON.parse(localStorage['mama-nihongo']);s.songs[0].text='春が来た\\n花が咲く\\n山に行く';localStorage['mama-nihongo']=JSON.stringify(s)})()`)
+  await js('setTimeout(()=>location.reload(),50)'); await wait(3000)
+  await until(async () => (await text()).includes('跟唱'), '沒有跟唱按鈕', 60); await click('跟唱'); await click('播放')
+  await until(() => js(`[...document.querySelectorAll('.ly')].findIndex(x=>x.classList.contains('now'))>=1`), '停在第一句', 30); shot('sing'); await click('返回').catch(() => {})
+})
 await test('錄音:會詢問麥克風,允許後錄得到', async () => {
   await go('lesson/li-pitch'); await click('下一步'); await click('🎤'); await wait(1500); shot('mic')
   assert(await tap(/permission_allow_foreground_only_button/), '沒有出現麥克風詢問')

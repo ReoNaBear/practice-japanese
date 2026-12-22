@@ -1,3 +1,4 @@
+import { TextToSpeech } from '@capacitor-community/text-to-speech'
 import { App } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
@@ -11,6 +12,23 @@ export async function shareFile(name: string, text: string) {
   const { uri } = await Filesystem.writeFile({ path: name, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 })
   await Share.share({ title: name, files: [uri], dialogTitle: '把備份存到哪裡' })
 }
+/** 存檔:APK 用分享,網頁用下載。回傳要顯示的話 */
+export async function saveFile(name: string, text: string): Promise<string> {
+  if (native) { try { await shareFile(name, text); return '檔案準備好了，記得確認有存到或傳出去。' } catch { return '這次沒有存出去，需要時再按一次就好。' } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+  return '存好了，檔案在「下載」裡。'
+}
+/** APK 的網頁元件沒有內建語音,改用 Android 系統的 */
+export const voice = {
+  ja: true,
+  busy: false,
+  check: () => TextToSpeech.isLanguageSupported({ lang: 'ja-JP' }).then(r => { voice.ja = r.supported }, () => { voice.ja = false }),
+  speak: async (text: string, rate: number) => { voice.busy = true; try { await TextToSpeech.speak({ text, lang: 'ja-JP', rate }) } finally { voice.busy = false } },
+  stop: () => { if (voice.busy) TextToSpeech.stop().catch(() => {}) },
+  install: () => TextToSpeech.openInstall().catch(() => {}),
+}
+if (native) voice.check()
 /** 手機的返回鍵:回上一頁,在首頁就收到背景 */
 export function backKey() {
   if (native) App.addListener('backButton', () => { if (location.hash.length > 1) history.back(); else App.minimizeApp() })

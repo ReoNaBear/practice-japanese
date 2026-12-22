@@ -2,6 +2,7 @@
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
 import fs from 'node:fs'
+import os from 'node:os'
 import { AsyncLocalStorage } from 'node:async_hooks'
 
 const out = process.argv[2]
@@ -198,6 +199,17 @@ const flows = {
     const p = await open('drill/weak', `if(!localStorage.seeded){localStorage.seeded=1;localStorage['mama-nihongo']=JSON.stringify({v:1,done:{},cards:{'k:つ':{b:1,d:99999,m:2},'k:あ':{b:1,d:99999,m:1}},set:{}})}`)
     assert(await quiz(p) === 1, '常錯題數不對')
     const c = (await store(p)).cards['k:つ']; assert(c.m === 1 && c.b === 1 && c.d === 99999, '常錯次數不對 ' + JSON.stringify(c))
+    return ''
+  },
+  async 從檔案加歌() {
+    const dir = fs.mkdtempSync(os.tmpdir() + '/mama-'), f1 = dir + '/春の歌-測試.txt', f2 = dir + '/歌.json'
+    fs.writeFileSync(f1, '春風が吹く\n花が咲く'); fs.writeFileSync(f2, JSON.stringify({ v: 1, kind: 'songs', songs: [{ id: 's9', title: '第二首', artist: '', text: '山に行く', fix: {} }] }))
+    const p = await open('songs', `if(!localStorage.seeded){localStorage.seeded=1;localStorage['mama-nihongo']=JSON.stringify({v:1,done:{h1:5},cards:{'k:あ':{b:3,d:99999}},set:{},songs:[]})}`)
+    await p.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true }))
+    await (await p.$('input[type=file]')).uploadFile(f1, f2); await wait(500)
+    assert((await text(p)).includes('加了 2 首歌'), '沒有加進去'); await noOverflow(p, '加歌'); await shot(p, 'songfile')
+    const s = await store(p); assert(s.songs.length === 2 && s.done.h1 === 5 && s.cards['k:あ'].b === 3, '進度被動到了')
+    fs.rmSync(dir, { recursive: true })
     return ''
   },
   async 小抄() {

@@ -3,7 +3,7 @@ name: APK test
 on:
   push:
     branches: [main]
-    paths: ['android/**', 'capacitor.config.json', 'src/lib/native.ts', 'scripts/apk-test.mjs', 'scripts/build-apk.mjs', '.github/workflows/apk-test.yml']
+    paths: ['android/**', 'capacitor.config.json', 'src/lib/native.ts', 'src/lib/audio.ts', 'scripts/apk-test.mjs', 'scripts/build-apk.mjs', '.github/workflows/apk-test.yml']
   workflow_dispatch:
 
 permissions:
@@ -17,12 +17,6 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: local, host: localhost }
-          - { name: site, host: reonabear.github.io }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,7 +32,6 @@ jobs:
       - name: 打包
         env:
           MAMA_TEST: '1'
-          MAMA_HOST: ${{ matrix.host }}
         run: |
           mkdir -p "$RUNNER_TEMP/key"
           keytool -genkeypair -keystore "$RUNNER_TEMP/key/t.jks" -alias t -keyalg RSA -keysize 2048 -validity 30 -dname CN=test -storepass testtest -keypass testtest
@@ -63,6 +56,6 @@ jobs:
           mkdir -p "$RUNNER_TEMP/result" && cd "$RUNNER_TEMP/result"
           [ -f result.txt ] || echo '還沒開始測就失敗了' > result.txt
           echo "$GITHUB_SHA" > sha.txt
-          git init -q && git checkout -q -b apk-test-${{ matrix.name }} && git add -A
+          git init -q && git checkout -q -b apk-test-result && git add -A
           git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -q -m "APK 測試結果"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" apk-test-${{ matrix.name }}
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" apk-test-result

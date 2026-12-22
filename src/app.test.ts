@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { align, reading, romaji, surface } from './lib/kana'
 import { grade, GAP, miss, readState, today, weakKeys, type Card } from './lib/store'
+import { mergeSongs, readSongs } from './lib/songfile'
 import { lineAt, videoId } from './lib/youtube'
 import { priceQs } from './pages/More'
 import { allergyLine } from './pages/Trip'
@@ -92,6 +93,20 @@ describe('旅行和跟唱', () => {
     expect(videoId('https://example.com/watch')).toBe(null)
   })
   it('依時間找到現在這句', () => { expect(lineAt([1, 5, null, 9], 0)).toBe(-1); expect(lineAt([1, 5, null, 9], 6)).toBe(1); expect(lineAt([1, 5, null, 9], 20)).toBe(3) })
+})
+describe('傳歌給家人', () => {
+  const a = { id: 'a', title: '歌一', artist: '甲', text: '春が来た', fix: { 春: 'はる' }, yt: 'M7lc1UVf-VE', t: [1] }
+  it('只加新歌,同一首更新,原本的都留著', () => {
+    const r = mergeSongs([a, { ...a, id: 'b', title: '歌二' }], [{ ...a, id: 'z', text: '花が咲く', t: undefined, fix: { 花: 'はな' } }, { ...a, id: 'c', title: '歌三' }])
+    expect([r.added, r.updated, r.songs.length]).toEqual([1, 1, 3])
+    expect(r.songs[0]).toMatchObject({ id: 'a', text: '花が咲く', yt: a.yt, fix: { 春: 'はる', 花: 'はな' } })
+    expect(r.songs[0].t).toBeUndefined()
+  })
+  it('讀文字檔和歌曲檔,不對的檔案會擋下來', () => {
+    expect(readSongs('ふるさと - 合唱.txt', '\uFEFF春が来た\n')[0]).toMatchObject({ title: 'ふるさと', artist: '合唱', text: '春が来た' })
+    expect(readSongs('x.json', JSON.stringify({ v: 1, kind: 'songs', songs: [a, { title: 3 }] }))).toEqual([a])
+    expect(() => readSongs('x.txt', 'hello')).toThrow(); expect(() => readSongs('x.json', '{}')).toThrow()
+  })
 })
 describe('手寫判斷', () => {
   const h: P[] = [[20, 50], [90, 50]], v: P[] = [[55, 10], [55, 95]]

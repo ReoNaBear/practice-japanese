@@ -1,4 +1,4 @@
-import { native } from './native'
+import { native, voice } from './native'
 import { get } from './store'
 let el: HTMLAudioElement | null = null
 /** 每次播放換一個號碼;舊的播放結束時就不會誤觸下一句 */
@@ -8,9 +8,9 @@ const stoppers = new Set<() => void>()
 /** 影片播放中也算在學習,休息時一起停下來 */
 export const setBusy = (b: boolean) => { busy = b }
 export const onStopAll = (f: () => void) => { stoppers.add(f); return () => { stoppers.delete(f) } }
-export const isPlaying = () => busy || (!!el && !el.paused) || !!globalThis.speechSynthesis?.speaking
+export const isPlaying = () => busy || voice.busy || (!!el && !el.paused) || !!globalThis.speechSynthesis?.speaking
 
-export function stop() { turn++; el?.pause(); globalThis.speechSynthesis?.cancel() }
+export function stop() { turn++; el?.pause(); if (native) voice.stop(); globalThis.speechSynthesis?.cancel() }
 export function stopAll() { stop(); stoppers.forEach(f => f()) }
 
 export const audioUrl = (id: string) => new URL(`./audio/${id}.mp3`, document.baseURI).href
@@ -46,8 +46,15 @@ export function playAll(xs: { a: string; text: string }[], at: (i: number) => vo
   return () => { dead = true; stop() }
 }
 const jaVoice = () => globalThis.speechSynthesis?.getVoices().find(v => v.lang.replace('_', '-').startsWith('ja'))
-export const hasJaVoice = () => !!jaVoice()
+export const hasJaVoice = () => (native ? voice.ja : !!jaVoice())
 export function say(text: string, slow = get().set.slow, done?: () => void) {
+  if (native) {
+    stop()
+    const mine = turn
+    // 唸不出來也要往下走,跟唱才不會停在同一句
+    voice.speak(text, slow ? 0.6 : 0.85).catch(() => new Promise(r => setTimeout(r, 1500))).then(() => { if (mine === turn) done?.() })
+    return
+  }
   if (!globalThis.speechSynthesis) return
   stop()
   const mine = turn, u = new SpeechSynthesisUtterance(text), v = jaVoice()
