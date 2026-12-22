@@ -1,6 +1,11 @@
-import { get, put, type MySong } from './store'
+import { get, put, type Guide, type MySong } from './store'
 
 const str = (x: unknown) => (typeof x === 'string' ? x : '')
+function guide(x: unknown): Guide | undefined {
+  const g = x as Guide | undefined
+  if (!g || typeof g !== 'object' || !str(g.about)) return
+  return { about: g.about, parts: (Array.isArray(g.parts) ? g.parts : []).filter(p => str(p)), points: (Array.isArray(g.points) ? g.points : []).filter(p => Array.isArray(p) && str(p[0]) && str(p[1])) }
+}
 const newId = (n: number) => Date.now().toString(36) + n.toString(36)
 /** 把檔案內容變成歌。可以讀:歌曲檔、完整備份(只拿歌)、純文字歌詞(檔名是「歌名-歌手.txt」) */
 export function readSongs(name: string, text: string): MySong[] {
@@ -15,6 +20,7 @@ export function readSongs(name: string, text: string): MySong[] {
     id: str(x.id), title: str(x.title), artist: str(x.artist), text: str(x.text),
     fix: Object.fromEntries(Object.entries((x.fix ?? {}) as object).filter(([, v]) => typeof v === 'string')),
     ...(/^[\w-]{11}$/.test(str(x.yt)) ? { yt: str(x.yt) } : {}),
+    ...(guide(x.guide) ? { guide: guide(x.guide) } : {}),
     ...(Array.isArray(x.t) ? { t: x.t.map(n => (typeof n === 'number' ? n : null)) } : {}),
   }))
   if (!xs.length) throw new Error('裡面沒有歌')

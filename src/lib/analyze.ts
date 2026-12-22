@@ -3,7 +3,9 @@ import { ver, wordIndex } from './course'
 
 export type Tok = { surface_form: string; pos: string; pos_detail_1: string; conjugated_form: string; basic_form: string; reading?: string }
 /** 歌詞裡的一個詞:ruby 是標好唸法的寫法,base 是字典形 */
-export type Piece = { sf: string; ruby: string; base: string; zh?: string; notes: string[]; word: boolean; card?: string }
+export type Piece = { sf: string; ruby: string; base: string; zh?: string; notes: string[]; word: boolean; card?: string; say?: string }
+/** 要唸出來的文字:唸法有訂正過就用假名,不然語音會照漢字唸 */
+export const spoken = (ps: Piece[]) => ps.map(p => p.say ?? p.sf).join('')
 
 const own = new Map<string, { j: string; z: string }>()
 const clash = new Set<string>(['何時', '分', '家', '辛い', '来る', '来た', '何'])
@@ -81,7 +83,7 @@ export function analyzeLine(line: string, fix: Record<string, string> = {}): Pie
       if (sf === '何' && /^(です|でし|だ|の|と|で|て)/.test(ts[i + 1]?.surface_form ?? '')) read = 'なん'
       const text = /[ぁ-ゖァ-ヶ一-龯]/.test(sf)
       const base = n === 1 && t.basic_form !== '*' ? t.basic_form : sf
-      out.push({ sf, base, ruby: local[sf] ? `${sf}[${local[sf]}]` : rubyOf(sf, sf, read, prevNum), zh: text ? look(sf) : undefined, notes: [], word: text && t.pos_detail_1 !== '数' })
+      out.push({ sf, base, ruby: local[sf] && !local[sf].includes('[') ? `${sf}[${local[sf]}]` : rubyOf(sf, sf, read, prevNum), zh: text ? look(sf) : undefined, notes: [], word: text && t.pos_detail_1 !== '数' })
       i += n
       continue
     }
@@ -97,7 +99,7 @@ export function analyzeLine(line: string, fix: Record<string, string> = {}): Pie
         if (note && !notes.includes(note)) notes.push(note)
       }
       const sf = g.map(x => x.surface_form).join(''), base = t.basic_form
-      const head = local[t.surface_form] ? `${t.surface_form}[${local[t.surface_form]}]` : local[base] ? align(t.surface_form, local[base]) : rubyOf(t.surface_form, base, hira(t), prevNum)
+      const head = local[t.surface_form] && !local[t.surface_form].includes('[') ? `${t.surface_form}[${local[t.surface_form]}]` : local[base] && !local[base].includes('[') ? align(t.surface_form, local[base]) : rubyOf(t.surface_form, base, hira(t), prevNum)
       out.push({ sf, base, ruby: head + g.slice(1).map(x => align(x.surface_form, hira(x))).join(''), zh: look(base), notes, word: true })
       i = j
       continue
@@ -107,6 +109,10 @@ export function analyzeLine(line: string, fix: Record<string, string> = {}): Pie
     out.push({ sf, base: t.basic_form === '*' ? sf : t.basic_form, ruby: grammar || t.pos === '記号' ? sf : rubyOf(sf, sf, hira(t), prevNum), zh, notes: [], word: !grammar && t.pos !== '記号' && /[ぁ-ゖァ-ヶ一-龯]/.test(sf) })
     i++
   }
+  // 訂正也可以直接寫整個詞的標法,例如「飛[と]び出[だ]そう」
+  for (const p of out) if (local[p.sf]?.includes('[')) p.ruby = local[p.sf]
+  const fixed = Object.keys(local)
+  for (const p of out) if (p.ruby.includes('[') && fixed.some(k => p.sf.includes(k))) p.say = reading(p.ruby)
   for (const p of out) if (p.word) p.card = own.get(p.base)?.j ?? own.get(p.sf)?.j ?? baseRuby(p)
   return out
 }

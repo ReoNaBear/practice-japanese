@@ -4,7 +4,7 @@ import { surface } from '../lib/kana'
 import { lineAt, loadYT, videoId, type Player } from '../lib/youtube'
 import { Head, Jp, Roma } from './bits'
 
-export type SingLine = { j: string; z?: string; a?: string }
+export type SingLine = { j: string; z?: string; a?: string; say?: string }
 type Video = { yt?: string; t?: (number | null)[]; save: (p: { yt?: string; t?: (number | null)[] }) => void }
 
 /** 跟唱:現在這句放大。沒有影片就一句一句朗讀,有影片就跟著影片的時間走 */
@@ -37,7 +37,7 @@ export function Sing({ title, lines, video, back }: { title: string; lines: Sing
   // 朗讀模式
   const read = (n: number) => {
     clearTimeout(timer.current); setI(n); setOn(true)
-    play(lines[n].a, surface(lines[n].j), live.current.slow, () => {
+    play(lines[n].a, lines[n].say ?? surface(lines[n].j), live.current.slow, () => {
       timer.current = window.setTimeout(() => {
         const s = live.current
         if (!s.on) return

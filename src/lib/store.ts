@@ -2,7 +2,9 @@ import { useSyncExternalStore } from 'react'
 import type { Lesson } from './course'
 
 export type Card = { b: number; d: number; z?: string; a?: string; m?: number }
-export type MySong = { id: string; title: string; artist: string; text: string; fix: Record<string, string>; yt?: string; t?: (number | null)[] }
+/** 家人幫忙寫的解說:整首大意、各段大意、重點 */
+export type Guide = { about: string; parts: string[]; points: [string, string][] }
+export type MySong = { id: string; title: string; artist: string; text: string; fix: Record<string, string>; yt?: string; t?: (number | null)[]; guide?: Guide }
 export type State = {
   v: 1
   done: Record<string, number>

@@ -24,7 +24,7 @@ export const voice = {
   ja: true,
   busy: false,
   check: () => TextToSpeech.isLanguageSupported({ lang: 'ja-JP' }).then(r => { voice.ja = r.supported }, () => { voice.ja = false }),
-  speak: async (text: string, rate: number) => { voice.busy = true; try { await TextToSpeech.speak({ text, lang: 'ja-JP', rate }) } finally { voice.busy = false } },
+  speak: async (text: string, rate: number) => { voice.busy = true; try { await TextToSpeech.speak({ text, lang: 'ja-JP', rate }); voice.ja = true } finally { voice.busy = false } },
   stop: () => { if (voice.busy) TextToSpeech.stop().catch(() => {}) },
   install: () => TextToSpeech.openInstall().catch(() => {}),
 }

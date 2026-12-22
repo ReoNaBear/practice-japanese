@@ -9,7 +9,7 @@ import { priceQs } from './pages/More'
 import { allergyLine } from './pages/Trip'
 import { tick } from './lib/rest'
 import { checkFree, checkStroke, type P } from './lib/strokes'
-import { analyzeLine, useTokenizer } from './lib/analyze'
+import { analyzeLine, spoken, useTokenizer } from './lib/analyze'
 import { type Lesson, allergens, prices, signs, phrases, kanaAudio, lessons, songs, folk, stages, strokes } from './lib/course'
 
 describe('假名', () => {
@@ -102,6 +102,11 @@ describe('傳歌給家人', () => {
     expect(r.songs[0]).toMatchObject({ id: 'a', text: '花が咲く', yt: a.yt, fix: { 春: 'はる', 花: 'はな' } })
     expect(r.songs[0].t).toBeUndefined()
   })
+  it('解說會一起讀進來,格式不對的就略過', () => {
+    const g = { about: '春天的歌', parts: ['第一段', 3], points: [['春[はる]', '春天'], ['x']] }
+    expect(readSongs('x.json', JSON.stringify({ songs: [{ ...a, guide: g }] }))[0].guide).toEqual({ about: '春天的歌', parts: ['第一段'], points: [['春[はる]', '春天']] })
+    expect(readSongs('x.json', JSON.stringify({ songs: [{ ...a, guide: 5 }] }))[0].guide).toBeUndefined()
+  })
   it('讀文字檔和歌曲檔,不對的檔案會擋下來', () => {
     expect(readSongs('ふるさと - 合唱.txt', '\uFEFF春が来た\n')[0]).toMatchObject({ title: 'ふるさと', artist: '合唱', text: '春が来た' })
     expect(readSongs('x.json', JSON.stringify({ v: 1, kind: 'songs', songs: [a, { title: 3 }] }))).toEqual([a])
@@ -129,6 +134,12 @@ describe('歌詞解析', () => {
     useTokenizer(t, JSON.parse(fs.readFileSync('public/data/zhdict.json', 'utf8')))
   }, 30000)
   const kn = (s: string, fix = {}) => analyzeLine(s, fix).map(p => reading(p.ruby)).join('')
+  it('標音和唸出來的聲音都用訂正過的', () => {
+    const ps = analyzeLine('好きな女性が飛び出そう', { 女性: 'ひと', 飛び出そう: '飛[と]び出[だ]そう' })
+    expect(ps.map(p => p.ruby).join('')).toBe('好[す]きな女性[ひと]が飛[と]び出[だ]そう')
+    expect(spoken(ps)).toBe('好きなひとがとびだそう')
+    expect(spoken(analyzeLine('運命(さだめ)を信じる'))).toBe('さだめを信じる')
+  })
   it('修正常見的唸法誤判', () => {
     expect(kn('二人の夜')).toBe('ふたりのよる')
     expect(kn('ずっと側にいるよ')).toBe('ずっとそばにいるよ')
