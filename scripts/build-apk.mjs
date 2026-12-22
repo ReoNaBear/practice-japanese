@@ -14,6 +14,7 @@ run('npx tsc --noEmit'); run('npx vite build'); run('npx cap sync android')
 if (process.env.MAMA_TEST) {
   const f = 'android/app/src/main/assets/capacitor.config.json', c = JSON.parse(fs.readFileSync(f, 'utf8'))
   c.android.webContentsDebuggingEnabled = true
+  if (process.env.MAMA_HOST) c.server = { ...c.server, hostname: process.env.MAMA_HOST }
   fs.writeFileSync(f, JSON.stringify(c))
 }
 run(process.platform === 'win32' ? '.\\gradlew.bat assembleRelease --console=plain -q' : './gradlew assembleRelease -q', 'android')

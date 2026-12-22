@@ -40,8 +40,8 @@ const go = async h => { await js(`location.hash=${JSON.stringify(h)}`); await wa
 const until = async (f, m, s = 20) => { for (let i = 0; i < s * 2; i++) { if (await f()) return; await wait(500) } throw new Error(m) }
 const assert = (c, m) => { if (!c) throw new Error(m) }
 /** 點系統畫面上的按鈕(例如允許麥克風) */
-async function tap(re) {
-  for (let i = 0; i < 12; i++) {
+async function tap(re, times = 12) {
+  for (let i = 0; i < times; i++) {
     try {
       sh('uiautomator', 'dump', '/sdcard/u.xml')
       const n = [...sh('cat', '/sdcard/u.xml').matchAll(/<node [^>]*>/g)].map(x => x[0]).find(x => re.test(x))
@@ -54,6 +54,9 @@ async function tap(re) {
 let bad = 0
 const test = async (n, f, must = true) => { try { log(`✓ ${n} ${(await f()) ?? ''}`) } catch (e) { if (must) bad++; log(`${must ? '✗' : '△'} ${n} ${e.message}`); try { shot('fail-' + lines.length) } catch { /* 沒圖也沒關係 */ } } }
 
+// 雲端模擬器剛開機很忙,系統自己的「沒有回應」視窗會擋住畫面
+sh('settings', 'put', 'global', 'hide_error_dialogs', '1'); await wait(15000)
+if (await tap(/text="Wait"/, 2)) log('  關掉系統的沒有回應視窗')
 adb('install', '-r', apk)
 await start(); await wait(1500)
 log('網頁元件 ' + await js('navigator.userAgent.match(/Chrome\\/[\\d.]+/)[0]') + ' 防止螢幕關閉 ' + await js('!!navigator.wakeLock'))
@@ -78,11 +81,18 @@ await test('關掉、清除瀏覽器資料、蓋過安裝後,紀錄都還在', a
   await wait(3000); sh('am', 'force-stop', PKG); try { sh('pm', 'clear', 'com.android.chrome') } catch { log('  這台沒有 Chrome 可以清') }
   adb('install', '-r', apk); await start(); assert(await js(`localStorage['mama-nihongo']`) === before, '紀錄不一樣了'); await go('songs'); assert((await text()).includes('測試歌'), '歌不見了')
 })
-await test('連網後 YouTube', async () => {
-  sh('cmd', 'connectivity', 'airplane-mode', 'disable'); await wait(6000)
-  await js(`new Promise((ok,no)=>{window.onYouTubeIframeAPIReady=ok;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>no(new Error('連不上'));document.head.append(s)})`)
-  const r = await js(`new Promise(ok=>{const d=document.createElement('div');document.querySelector('main').prepend(d);const p=new YT.Player(d,{videoId:'M7lc1UVf-VE',width:300,height:200,playerVars:{playsinline:1},events:{onReady:()=>p.playVideo(),onStateChange:e=>e.data===1&&ok('播放中'),onError:e=>ok('錯誤 '+e.data)}});setTimeout(()=>ok('等太久'),25000)})`)
-  shot('youtube'); assert(r === '播放中', r)
+// 同一段程式也在一般的 Chrome 跑,分得出是 App 的問題還是這台電腦被 YouTube 擋
+const YT = v => `(async()=>{if(!window.YT?.Player)await new Promise((ok,no)=>{window.onYouTubeIframeAPIReady=ok;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>no(new Error('連不上'));document.head.append(s)});return new Promise(ok=>{const d=document.createElement('div');document.body.prepend(d);const p=new YT.Player(d,{videoId:'${v}',width:300,height:200,playerVars:{playsinline:1},events:{onReady:()=>{p.mute();p.playVideo()},onStateChange:e=>e.data===1&&ok('播放中'),onError:e=>ok('錯誤 '+e.data)}});setTimeout(()=>ok('等太久'),20000)})})()`
+sh('cmd', 'connectivity', 'airplane-mode', 'disable'); await wait(6000)
+log('  App 網址 ' + await js('location.origin'))
+for (const v of ['M7lc1UVf-VE', 'jNQXAC9IVRw']) await test('YouTube ' + v, async () => { const r = await js(YT(v)); shot('youtube'); assert(r === '播放中', r) }, false)
+await test('對照:一般 Chrome 的 YouTube', async () => {
+  const { default: puppeteer } = await import('puppeteer-core'), { createServer } = await import('node:http')
+  const srv = createServer((_, r) => r.end('<!doctype html><body></body>')).listen(4199)
+  const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required'] })
+  const p = await b.newPage(); await p.goto('http://localhost:4199/')
+  const r = [await p.evaluate(YT('M7lc1UVf-VE')), await p.evaluate(YT('jNQXAC9IVRw'))].join('、')
+  await b.close(); srv.close(); return r
 }, false)
 try { const c = adb('logcat', '-d', '-b', 'crash'); if (c.includes(PKG)) { bad++; log('✗ 有當機紀錄\n' + c.slice(0, 1500)) } } catch { /* 沒有當機紀錄 */ }
 log(bad ? `有 ${bad} 項沒過` : '全部通過')
