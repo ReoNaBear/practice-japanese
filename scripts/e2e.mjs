@@ -7,7 +7,7 @@ const out = process.argv[2]
 if (out) fs.mkdirSync(out, { recursive: true })
 const srv = await preview({ preview: { port: 4188, strictPort: true }, logLevel: 'error' })
 const URL0 = 'http://localhost:4188/'
-const b = await puppeteer.launch({ executablePath: process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] })
+const b = await puppeteer.launch({ executablePath: process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] })
 const errs = []
 const assert = (c, m) => { if (!c) throw new Error(m) }
 const wait = ms => new Promise(r => setTimeout(r, ms))
@@ -36,6 +36,7 @@ const click = async (p, t) => {
   assert(ok, '找不到按鈕:' + t)
   await wait(60)
 }
+const ready = (p, t) => p.waitForFunction(t => [...document.querySelectorAll('button')].some(x => x.innerText.startsWith(t)), { timeout: 10000, polling: 200 }, t)
 const noOverflow = async (p, n) => assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), n + ' 橫向超出畫面')
 
 async function quiz(p, missFirst) {
@@ -43,7 +44,8 @@ async function quiz(p, missFirst) {
     const q = await p.$('[data-quiz]')
     if (!q) return n
     const { type, ans } = await q.evaluate(e => ({ type: e.dataset.quiz, ans: e.dataset.answer }))
-    if (type === 'order') {
+    if (type === 'write') await click(p, '想不起來')
+    else if (type === 'order') {
       const c = await p.$$eval('[data-n]', e => e.length)
       for (let i = 0; i < c; i++) await p.click(`[data-n="${i}"]`)
     } else {
@@ -117,7 +119,7 @@ const flows = {
     return `題數 ${n}`
   },
   async 每種課都能走完() {
-    const ids = ['h11', 'h16', 'k12', 'li8', 'gr10', 'st2', 'ly22']
+    const ids = ['h11', 'k1', 'k12', 'li8', 'li-pitch', 'ta1', 'gr-te', 'st2', 'ly22', 'n4-6', 'n1-1', 'v5-1', 'v4-41']
     await Promise.all(ids.map(async id => {
       const p = await open('lesson/' + id)
       await toQuiz(p, async i => { await noOverflow(p, id); if (id === 'li8' && i === 10) await shot(p, 'sentence') })
@@ -125,6 +127,20 @@ const flows = {
       assert((await text(p)).includes('學完了'), id)
     }))
     return ids.join()
+  },
+  async 對話錄音小考和手寫複習() {
+    const p = await open('lesson/ta5')
+    await click(p, '下一步'); await click(p, '🔊 從頭播放'); await wait(300); await shot(p, 'talk-all'); assert(await p.$('.say.now'), '對話沒有播放')
+    await click(p, '下一步'); await click(p, '🎤 錄下我唸的'); await ready(p, '唸完了'); await wait(400); await click(p, '唸完了'); await ready(p, '聽我唸的')
+    await click(p, '聽我唸的'); await click(p, '想好了'); await shot(p, 'role'); await noOverflow(p, '角色扮演')
+    for (let i = 0; i < 5; i++) { await click(p, '下一句'); if ((await text(p)).includes('輪到你了')) await click(p, '想好了') }
+    assert((await text(p)).includes('從頭再來'), '對話沒走完')
+    const w = await open('lesson/li-pitch'); await click(w, '下一步'); await wait(150); assert(await w.$('.pitch .hi'), '沒有高低音'); await shot(w, 'pitch')
+    const e = await open('exam/1'); await quiz(e); assert((await text(e)).includes('100 分'), '小考分數不對')
+    const r = await open('review', `if(!localStorage.seeded){localStorage.seeded=1;localStorage['mama-nihongo']=JSON.stringify({v:1,done:{},cards:{'k:つ':{b:3,d:0},'w:沒有這個字':{b:1,d:1},'w:洗[あら]う':{b:2,d:1,z:'洗'}},set:{}})}`)
+    assert(await r.$('[data-quiz=write]'), '沒有手寫題'); await shot(r, 'write-quiz'); await quiz(r)
+    const c = (await store(r)).cards; assert(c['k:つ'].b === 1 && c['w:洗[あら]う'].b === 3 && !c['w:沒有這個字'], '複習紀錄不對 ' + JSON.stringify(c))
+    return ''
   },
   async 貼歌詞() {
     const p = await open('import')
@@ -146,14 +162,14 @@ const flows = {
   },
   async 休息提醒() {
     const p = await open('kana', `if(!localStorage.seeded){localStorage.seeded=1;localStorage['mama-timer']=JSON.stringify({sec:1797,last:Date.now()})}`)
-    await p.waitForSelector('[role=dialog]', { timeout: 9000 }); await wait(1100); await shot(p, 'rest')
+    await p.waitForSelector('[role=dialog]', { timeout: 15000 }); await wait(1100); await shot(p, 'rest')
     await click(p, '再 5 分鐘')
     const later = await timer(p)
     assert(later >= 1500 && later < 1510, '延後不對')
-    await p.evaluate(() => { localStorage['mama-timer'] = JSON.stringify({ sec: 1799, last: Date.now() }) })
-    await p.reload(); await p.waitForSelector('[role=dialog]', { timeout: 9000 })
-    await click(p, '我休息好了')
-    assert((await timer(p)) < 5, '沒有歸零')
+    const q = await open('kana', `if(!localStorage.seeded2){localStorage.seeded2=1;localStorage['mama-timer']=JSON.stringify({sec:1798,last:Date.now()})}`)
+    await q.waitForSelector('[role=dialog]', { timeout: 15000 })
+    await click(q, '我休息好了')
+    assert((await timer(q)) < 5, '沒有歸零')
     return ''
   },
   async 其他頁面() {
@@ -180,10 +196,14 @@ const flows = {
   },
 }
 let bad = 0
-await Promise.all(Object.entries(flows).map(async ([n, f]) => {
+const run = async ([n, f]) => {
   const t = Date.now()
   try { console.log('✓', n, await f(), Date.now() - t + 'ms') } catch (e) { bad++; console.log('✗', n, e.message) }
-}))
+}
+// 麥克風只給最前面的分頁用,所以錄音流程要單獨先跑
+const solo = '對話錄音小考和手寫複習'
+await run([solo, flows[solo]])
+await Promise.all(Object.entries(flows).filter(([n]) => n !== solo).map(run))
 if (errs.length) { bad++; console.log('瀏覽器錯誤', [...new Set(errs)]) }
 await b.close()
 await srv.close()

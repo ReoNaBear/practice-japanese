@@ -46,7 +46,7 @@ function romaWord(k: string): string {
 }
 /** 羅馬拼音。以空格斷開的每一段,句尾的「は、へ」當助詞唸成 wa、e */
 export function romaji(raw: string, sentence = false): string {
-  return raw.split(' ').map(ch => {
+  return raw.replace(/([、。？！])(?=[^ ])/g, '$1 ').split(' ').map(ch => {
     const kn = toHira(reading(ch)).replace(/[。、？！「」]/g, '')
     const kanaTail = /[はへ][。、？！]?$/.test(ch)
     if (kanaTail && ((sentence && kn.length > 1) || /^(こんにちは|こんばんは)$/.test(kn))) return romaWord(kn.slice(0, -1)) + (sentence ? ' ' : '') + (kn.endsWith('は') ? 'wa' : 'e')

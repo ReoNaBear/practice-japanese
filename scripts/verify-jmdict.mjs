@@ -4,7 +4,7 @@ const heads = new Map(JSON.parse(fs.readFileSync(process.argv[2] + '/heads.json'
 const c = JSON.parse(fs.readFileSync('src/data/course.json', 'utf8'))
 const R = /([一-龯々ヶ]+)\[([^\]]+)\]/g
 let ok = 0; const bad = []
-for (const w of [...c.stages.flatMap(s => s.lessons.flatMap(l => l.words)), ...c.songs.flatMap(s => s.words)]) {
+for (const w of [...c.stages.flatMap(s => s.lessons.flatMap(l => l.words)), ...c.songs.flatMap(s => s.words), ...[5, 4].flatMap(n => JSON.parse(fs.readFileSync(`public/data/vocab/n${n}.json`, 'utf8')).flatMap(x => x.words))]) {
   const s = w.j.replace(R, '$1'), k = w.j.replace(R, '$2')
   const hit = heads.get(s)?.has(k) || (s[0] === 'お' && heads.get(s.slice(1))?.has(k.slice(1)))
   hit ? ok++ : bad.push(`${s}(${k})`)

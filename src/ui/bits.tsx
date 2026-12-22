@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
-import { parseRuby, romaji, surface } from '../lib/kana'
-import { play } from '../lib/audio'
+import { useEffect, useRef, useState } from 'react'
+import { parseRuby, reading, romaji, surface } from '../lib/kana'
+import { play, stop } from '../lib/audio'
 import { useStore } from '../lib/store'
 import type { Item } from '../lib/course'
 
@@ -26,4 +26,41 @@ export function useHash() {
   const [h, set] = useState(() => decodeURIComponent(location.hash.slice(1)))
   useEffect(() => { const f = () => { set(decodeURIComponent(location.hash.slice(1))); scrollTo(0, 0) }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   return h
+}
+
+/** 高低音:線在上面唸高,掉下來唸低 */
+export function Pitch({ w }: { w: Item }) {
+  if (w.p === undefined) return null
+  const m = reading(w.j).match(/[^ぁぃぅぇぉゃゅょァィゥェォャュョ][ぁぃぅぇぉゃゅょァィゥェォャュョ]?/g) ?? [], p = w.p
+  const high = (i: number) => (p === 0 ? i > 0 : p === 1 ? i === 0 : i > 0 && i < p)
+  return <div className="pitch" lang="ja" aria-label={`高低音，${p === 0 ? '低起之後保持高' : p === 1 ? '第一拍高，之後低' : `到第 ${p} 拍高，之後低`}`}>{m.map((x, i) => <span key={i} className={(high(i) || (m.length === 1 && p === 0) ? 'hi' : 'lo') + (p > 0 && i === p - 1 ? ' drop' : '') + (i > 0 && high(i) && !high(i - 1) ? ' rise' : '')}>{x}</span>)}</div>
+}
+
+/** 錄下自己的聲音和示範比較;只留在記憶體,離開就消失 */
+export function Record({ w }: { w: Item }) {
+  const [st, setSt] = useState<'idle' | 'wait' | 'on' | 'bad'>('idle')
+  const [url, setUrl] = useState('')
+  const rec = useRef<MediaRecorder | null>(null), alive = useRef(true), mine = useRef<HTMLAudioElement | null>(null)
+  const off = () => { if (rec.current?.state === 'recording') rec.current.stop() }
+  useEffect(() => { alive.current = true; return () => { alive.current = false; off(); mine.current?.pause() } }, [])
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url) }, [url])
+  if (!globalThis.MediaRecorder || !navigator.mediaDevices) return null
+  const start = async () => {
+    stop(); mine.current?.pause(); setSt('wait')
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: true })
+      if (!alive.current) return s.getTracks().forEach(t => t.stop())
+      const r = new MediaRecorder(s), parts: Blob[] = []
+      r.ondataavailable = e => { parts.push(e.data) }
+      r.onstop = () => { s.getTracks().forEach(t => t.stop()); if (alive.current) { setUrl(URL.createObjectURL(new Blob(parts, { type: r.mimeType }))); setSt('idle') } }
+      rec.current = r; r.start(); setSt('on'); setTimeout(() => r.state === 'recording' && r.stop(), 12000)
+    } catch { if (alive.current) setSt('bad') }
+  }
+  return <div className="opts center">
+    <div className="row" style={{ justifyContent: 'center' }}>
+      {st === 'on' ? <button className="btn main" style={{ width: 'auto' }} onClick={off}>唸完了，停止錄音</button> : <button className="btn plain" disabled={st === 'wait'} onClick={start}>🎤 {st === 'wait' ? '準備中…' : url ? '再錄一次' : '錄下我唸的'}</button>}
+      {url && st !== 'on' && <><button className="btn" onClick={() => { stop(); mine.current?.pause(); mine.current = new Audio(url); mine.current.play() }}>聽我唸的</button><button className="btn plain" onClick={() => { mine.current?.pause(); playItem(w) }}>聽示範</button></>}
+    </div>
+    {st === 'bad' && <p className="note warn">沒辦法使用麥克風。請在瀏覽器或手機設定裡允許麥克風，再試一次。</p>}
+  </div>
 }

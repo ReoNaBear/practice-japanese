@@ -13,6 +13,19 @@ export function play(id: string | undefined, fallback: string, slow = get().set.
   const mine = el
   el.play().catch(e => { if (mine === el && e.name !== 'AbortError' && e.name !== 'NotAllowedError') say(fallback, slow) })
 }
+/** 一句接一句播放,回傳停止的函式 */
+export function playAll(xs: { a: string; text: string }[], at: (i: number) => void): () => void {
+  let dead = false
+  const step = (i: number) => {
+    if (dead) return
+    if (i >= xs.length) return at(-1)
+    at(i); play(xs[i].a, xs[i].text)
+    const mine = el
+    if (mine) mine.onended = () => setTimeout(() => step(i + 1), 450)
+  }
+  step(0)
+  return () => { dead = true; stop() }
+}
 export function hasJaVoice() { return !!globalThis.speechSynthesis?.getVoices().some(v => v.lang.replace('_', '-').startsWith('ja')) }
 export function say(text: string, slow = get().set.slow) {
   if (!globalThis.speechSynthesis) return

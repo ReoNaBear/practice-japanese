@@ -2,7 +2,7 @@
 import asyncio, json, os
 import edge_tts
 
-VOICE = "ja-JP-NanamiNeural"
+VOICE, MALE = "ja-JP-NanamiNeural", "ja-JP-KeitaNeural"
 items = json.load(open("content/audio-list.json", encoding="utf8"))
 sem = asyncio.Semaphore(8)
 failed = []
@@ -14,7 +14,7 @@ async def one(id_, text):
     async with sem:
         for n in range(4):
             try:
-                await edge_tts.Communicate(text, VOICE, rate="-10%").save(out + ".tmp")
+                await edge_tts.Communicate(text["m"] if isinstance(text, dict) else text, MALE if isinstance(text, dict) else VOICE, rate="-10%").save(out + ".tmp")
                 os.replace(out + ".tmp", out)
                 return
             except Exception as e:

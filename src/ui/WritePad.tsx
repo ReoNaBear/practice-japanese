@@ -16,9 +16,9 @@ const line = (p: P[]) => p.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' '
 type Mode = 'show' | 'trace' | 'free'
 
 /** 手寫練習:看筆順 → 描一描 → 自己寫 */
-export function WritePad({ ch, onDone }: { ch: string; onDone?: () => void }) {
+export function WritePad({ ch, onDone, exam }: { ch: string; onDone?: () => void; exam?: (ok: boolean) => void }) {
   const ref = useMemo(() => refOf(ch), [ch])
-  const [mode, setMode] = useState<Mode>('show')
+  const [mode, setMode] = useState<Mode>(exam ? 'free' : 'show')
   const [ink, setInk] = useState<P[][]>([])
   const [cur, setCur] = useState<P[]>([])
   const [frame, setFrame] = useState(0)
@@ -31,7 +31,7 @@ export function WritePad({ ch, onDone }: { ch: string; onDone?: () => void }) {
     setMode(m); setInk([]); setCur([]); setDone(false); pen.current = null; setFrame(0)
     setMsg({ t: m === 'show' ? '先看看怎麼寫' : m === 'trace' ? '從圓點開始，跟著淺色的線描' : '憑印象寫寫看，寫完按「寫好了」' })
   }
-  useEffect(() => start('show'), [ch])
+  useEffect(() => start(exam ? 'free' : 'show'), [ch])
   // 筆順示範:一畫約 0.9 秒
   useEffect(() => {
     if (mode !== 'show' || frame >= ref.length * 40) return
@@ -57,15 +57,15 @@ export function WritePad({ ch, onDone }: { ch: string; onDone?: () => void }) {
     setInk([...ink, ref[i]])
     if (i + 1 === ref.length) { setDone(true); setMsg({ t: '描得很好！', ok: true }) } else setMsg({ t: `很好，換第 ${i + 2} 畫` })
   }
-  const check = () => { const r = checkFree(ink, ref); setMsg({ t: r.msg, ok: r.ok }); setDone(true) }
+  const check = () => { const r = checkFree(ink, ref); setMsg({ t: r.msg, ok: r.ok }); setDone(true); exam?.(r.ok) }
   const shown = Math.floor(frame / 40), part = frame % 40
   const ghost = mode !== 'free' || done
   const next = mode === 'trace' && !done ? ref[ink.length] : null
   return (
     <div className="card">
-      <div className="seg" role="group" aria-label="練習方式">
+      {!exam && <div className="seg" role="group" aria-label="練習方式">
         {([['show', '看筆順'], ['trace', '描一描'], ['free', '自己寫']] as const).map(([m, t]) => <button key={m} aria-pressed={mode === m} onClick={() => start(m)}>{t}</button>)}
-      </div>
+      </div>}
       <svg ref={svg} className="pad" viewBox="0 0 109 109" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { pen.current = null; setCur([]) }} role="img" aria-label={`手寫格 ${ch}`} data-mode={mode}>
         <path d="M54.5 4V105M4 54.5H105" stroke="#d9dacb" strokeWidth=".6" strokeDasharray="3 3" />
         <g fill="none" strokeLinecap="round" strokeLinejoin="round">
@@ -81,8 +81,9 @@ export function WritePad({ ch, onDone }: { ch: string; onDone?: () => void }) {
       <div className="row" style={{ justifyContent: 'center' }}>
         {mode === 'show' && <><button className="btn plain" onClick={() => start('show')}>再看一次</button><button className="btn" onClick={() => start('trace')}>我來描描看</button></>}
         {mode === 'trace' && <><button className="btn plain" onClick={() => start('trace')}>重來</button>{done && <button className="btn" onClick={() => start('free')}>自己寫寫看</button>}</>}
+        {mode === 'free' && !done && exam && <button className="btn plain" onClick={() => { setDone(true); setMsg({ t: '看看淺色的字，下次再寫' }); exam(false) }}>想不起來</button>}
         {mode === 'free' && !done && <><button className="btn plain" disabled={!ink.length} onClick={() => setInk(ink.slice(0, -1))}>擦掉一畫</button><button className="btn" disabled={!ink.length} onClick={check}>寫好了</button></>}
-        {mode === 'free' && done && <button className="btn" onClick={() => start('free')}>再寫一次</button>}
+        {mode === 'free' && done && !exam && <button className="btn" onClick={() => start('free')}>再寫一次</button>}
       </div>
       {onDone && <button className="btn main" onClick={onDone}>下一步</button>}
     </div>

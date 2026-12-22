@@ -1,19 +1,20 @@
 import { useSyncExternalStore } from 'react'
 import type { Lesson } from './course'
 
-export type Card = { b: number; d: number; z?: string }
+export type Card = { b: number; d: number; z?: string; a?: string }
 export type MySong = { id: string; title: string; artist: string; text: string; fix: Record<string, string> }
 export type State = {
   v: 1
   done: Record<string, number>
   cards: Record<string, Card>
   mins: Record<number, number>
+  exams: Record<number, number>
   at: { id: string; step: number } | null
   songs: MySong[]
   set: { size: number; romaji: boolean; slow: boolean; rest: number }
 }
 const KEY = 'mama-nihongo'
-const fresh = (): State => ({ v: 1, done: {}, cards: {}, mins: {}, at: null, songs: [], set: { size: 1, romaji: true, slow: false, rest: 30 } })
+const fresh = (): State => ({ v: 1, done: {}, cards: {}, mins: {}, exams: {}, at: null, songs: [], set: { size: 1, romaji: true, slow: false, rest: 30 } })
 
 export function readState(text: string | null): State {
   if (!text) return fresh()
@@ -43,13 +44,13 @@ export function grade(c: Card, ok: boolean, day: number): Card {
 }
 export const dueKeys = (s: State, day = today()) => Object.keys(s.cards).filter(k => s.cards[k].d <= day).sort((a, b) => s.cards[a].d - s.cards[b].d || s.cards[a].b - s.cards[b].b)
 
-export function addCards(keys: { k: string; z?: string }[]) {
+export function addCards(keys: { k: string; z?: string; a?: string }[]) {
   const cards = { ...state.cards }
-  for (const { k, z } of keys) cards[k] ??= { b: 1, d: today() + 1, ...(z ? { z } : {}) }
+  for (const { k, z, a } of keys) cards[k] ??= { b: 1, d: today() + 1, ...(z ? { z } : {}), ...(a ? { a } : {}) }
   put({ cards })
 }
 export function finishLesson(l: Lesson) {
-  addCards([...(l.kana ?? []).map(k => ({ k: 'k:' + k })), ...l.words.map(w => ({ k: 'w:' + w.j }))])
+  addCards([...(l.kana ?? []).map(k => ({ k: 'k:' + k })), ...l.words.map(w => ({ k: 'w:' + w.j, ...(l.id[0] === 'v' ? { z: w.z, a: w.a } : {}) }))])
   put({ done: { ...state.done, [l.id]: state.done[l.id] ?? today() }, at: null })
 }
 export const answer = (k: string, ok: boolean) => state.cards[k] && put({ cards: { ...state.cards, [k]: grade(state.cards[k], ok, today()) } })

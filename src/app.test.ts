@@ -6,13 +6,14 @@ import { grade, GAP, readState, today } from './lib/store'
 import { tick } from './lib/rest'
 import { checkFree, checkStroke, type P } from './lib/strokes'
 import { analyzeLine, useTokenizer } from './lib/analyze'
-import { kanaAudio, lessons, songs, folk, stages, strokes } from './lib/course'
+import { type Lesson, kanaAudio, lessons, songs, folk, stages, strokes } from './lib/course'
 
 describe('假名', () => {
   it('羅馬拼音', () => {
     expect(romaji('切[きっ]符[ぷ]')).toBe('kippu')
     expect(romaji('コーヒー')).toBe('koohii')
     expect(romaji('私[わたし]は 日本[にほん]へ 行[い]きます。', true)).toBe('watashi wa nihon e ikimasu')
+    expect(romaji('すみません、駅[えき]は どこですか。', true)).toBe('sumimasen eki wa dokodesuka')
     expect(romaji('こんにちは')).toBe('konnichiwa')
     expect(romaji('母[はは]')).toBe('haha')
     expect(romaji('母[はは]は', true)).toBe('haha wa')
@@ -24,14 +25,21 @@ describe('假名', () => {
     expect(align('夜空', 'よぞら')).toBe('夜空[よぞら]')
   })
 })
+const sets: Lesson[] = [5, 4].flatMap(n => JSON.parse(fs.readFileSync(`public/data/vocab/n${n}.json`, 'utf8')))
 describe('課程內容', () => {
-  it('105 課都有內容,編號不重複', () => {
-    expect(lessons).toHaveLength(105)
-    expect(new Set(lessons.map(l => l.id)).size).toBe(105)
-    for (const l of lessons) { expect(l.tip.length).toBeGreaterThan(8); expect(l.words.length).toBeGreaterThan(2) }
+  it('五十音課的例字只用已經教過的假名', () => {
+    for (const st of stages.slice(0, 2)) {
+      const seen = new Set<string>(st.id === 'k' ? ['ー'] : [])
+      for (const l of st.lessons) { for (const k of l.kana!) for (const c of k) seen.add(c); if (l.tip.includes('停一拍')) { seen.add('っ'); seen.add('ッ') } for (const w of l.words) for (const c of reading(w.j)) expect(seen.has(c), `${l.id} ${reading(w.j)} 的 ${c}`).toBe(true) }
+    }
+  })
+  it('每一課都有內容,編號不重複', () => {
+    expect(lessons).toHaveLength(160)
+    expect(new Set(lessons.map(l => l.id)).size).toBe(160)
+    for (const l of lessons) { expect(l.tip.length).toBeGreaterThan(8); expect(l.words.length + (l.talk?.length ?? 0)).toBeGreaterThan(1) }
   })
   it('每個漢字都有標唸法、每段語音都存在', () => {
-    for (const w of [...lessons.flatMap(l => [...l.words, ...l.sents]), ...songs.flatMap(s => s.words), ...folk.flatMap(f => f.lines)]) {
+    for (const w of [...lessons.flatMap(l => [...l.words, ...l.sents]), ...songs.flatMap(s => s.words), ...folk.flatMap(f => f.lines), ...lessons.flatMap(l => l.talk ?? []), ...sets.flatMap(s => s.words)]) {
       expect(reading(w.j), w.j).not.toMatch(/[一-龯\[\]]/)
       expect(fs.existsSync(`public/audio/${w.a}.mp3`), w.j).toBe(true)
     }
