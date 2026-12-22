@@ -22,6 +22,7 @@ export function readSongs(name: string, text: string): MySong[] {
     ...(/^[\w-]{11}$/.test(str(x.yt)) ? { yt: str(x.yt) } : {}),
     ...(guide(x.guide) ? { guide: guide(x.guide) } : {}),
     ...(Array.isArray(x.t) ? { t: x.t.map(n => (typeof n === 'number' ? n : null)) } : {}),
+    ...(x.own === true ? { own: true } : {}),
   }))
   if (!xs.length) throw new Error('裡面沒有歌')
   return xs
@@ -36,7 +37,8 @@ export function mergeSongs(old: MySong[], add: MySong[]): { songs: MySong[]; add
     const o = songs[i]
     // 歌詞換了,舊的對時間就對不上,不留
     const { t: _, ...rest } = o
-    songs[i] = { ...(o.text === n.text ? o : rest), ...n, fix: { ...o.fix, ...n.fix }, id: o.id }; updated++
+    const keep = o.own && !n.own && o.text === n.text ? { yt: o.yt, t: o.t, own: true } : {}
+    songs[i] = { ...(o.text === n.text ? o : rest), ...n, ...keep, fix: { ...o.fix, ...n.fix }, id: o.id }; updated++
   })
   return { songs, added, updated }
 }

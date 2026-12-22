@@ -17,10 +17,11 @@ export function Sing({ title, lines, video, back }: { title: string; lines: Sing
   const [slow, setSlow] = useState(false)
   const [zh, setZh] = useState(true)
   const [marking, setMarking] = useState(false)
+  const [sync, setSync] = useState(false)
   const [link, setLink] = useState('')
   const [bad, setBad] = useState('')
   const box = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null), pl = useRef<Player | null>(null), timer = useRef(0)
-  const live = useRef({ i, on, again, slow, marking }); live.current = { i, on, again, slow, marking }
+  const live = useRef({ i, on, again, slow, marking }); live.current = { i, on, again, slow, marking: marking || sync }
   const yt = video?.yt, t = video?.t ?? [], times = useRef(t); times.current = t
   const timed = !!yt && t.some(x => x !== null)
 
@@ -80,6 +81,7 @@ export function Sing({ title, lines, video, back }: { title: string; lines: Sing
     if (!yt) return read(n)
     setI(n)
     const at = t[n]
+    if (sync) return
     if (at != null && !marking) { pl.current?.seekTo(at, true); pl.current?.playVideo() }
   }
   const mark = () => {
@@ -90,21 +92,31 @@ export function Sing({ title, lines, video, back }: { title: string; lines: Sing
     video!.save({ t: nt })
     if (i + 1 < lines.length) setI(i + 1); else { setMarking(false); setI(0) }
   }
+  // 整首一起往前或往後挪
+  const shift = (d: number) => video!.save({ t: lines.map((_, k) => (t[k] == null ? null : Math.max(0, +(t[k]! + d).toFixed(2)))) })
+  const first = t.findIndex(x => x !== null)
+  const startSync = () => { setI(first); setSync(true); pl.current?.seekTo(Math.max(0, t[first]! - 10), true); pl.current?.playVideo() }
+  const endSync = () => { const now = pl.current?.getCurrentTime?.(); if (now === undefined) return; shift(now - 0.25 - t[i]!); setSync(false) }
   const speed = () => { const s = !slow; setSlow(s); live.current.slow = s; if (yt) pl.current?.setPlaybackRate?.(s ? 0.75 : 1); else if (on) read(i) }
 
   return <main className={yt ? 'sing vid' : 'sing'}><Head title={title} back={back} />
     {yt && <div className="video" ref={box} />}
     {bad && <p className="note warn" role="alert">{bad}</p>}
     {video && !yt && <details className="card"><summary>加上 YouTube 影片，跟著原曲唱</summary><p className="muted">在 YouTube 按「分享」，複製連結，貼到這裡。</p><label>影片連結<input value={link} onChange={e => setLink(e.target.value)} inputMode="url" placeholder="https://youtu.be/…" /></label>{link && !videoId(link) && <p className="note warn">這看起來不像 YouTube 連結。</p>}<button className="btn" disabled={!videoId(link)} onClick={() => { pause(); video.save({ yt: videoId(link)!, t: [] }); setI(0) }}>用這支影片</button></details>}
+    {timed && !marking && !sync && <details className="card"><summary>歌詞和歌聲對不上？</summary><p>按一次就會把整首一起對好，不用一句一句調。</p><button className="btn" onClick={startSync}>從頭對一次</button><p className="muted">只差一點點的話：</p><div className="row nowrap"><button className="btn plain" onClick={() => shift(0.5)}>歌詞慢一點</button><button className="btn plain" onClick={() => shift(-0.5)}>歌詞快一點</button></div></details>}
     {yt && !timed && !marking && <div className="note"><p>要先對一次時間，歌詞才會跟著跑。播放影片，每唱到新的一句就按一下，只要做一次。</p><button className="btn" onClick={() => { setI(0); setMarking(true); pl.current?.seekTo(0, true); pl.current?.playVideo() }}>開始對時間</button></div>}
     <p className="muted small">👆 點一句，就從那句開始。</p>
     <div ref={list} className="lyrics">{lines.map((x, n) => <button key={n} className={'ly ' + (n === i ? 'now' : '')} aria-current={n === i || undefined} onClick={() => jump(n)}><Lyric s={x.j} parts={x.parts} />{n === i && !set.lyRoma && <><br />{x.parts ? set.romaji && <span className="muted">{x.parts.map((p, k) => kanaRoma(p.s, p.tail, x.parts![k + 1]?.s).flatMap(g => g.c.map(c => c.r)).join('')).filter(Boolean).join(' ')}</span> : <Roma s={x.j} sent />}</>}{zh && x.z && <div className="muted">{x.z}</div>}</button>)}</div>
-    {yt && !marking && <details className="card"><summary>影片設定</summary><div className="opts">
+    {yt && !marking && !sync && <details className="card"><summary>影片設定</summary><div className="opts">
         {timed && <button className="btn plain small" onClick={() => { pause(); setI(0); setMarking(true); pl.current?.seekTo(0, true); pl.current?.playVideo() }}>重新對時間</button>}
         {yt && <button className="btn plain small" onClick={() => { pause(); video!.save({ yt: undefined, t: undefined }); setI(0) }}>拿掉影片，改用朗讀</button>}
     </div></details>}
     <div className="sheet deck"><div>
-      {marking ? <>
+      {sync ? <>
+        <p className="center">聽到放大的這句開始唱，就按一下</p>
+        <button className="btn main" onClick={endSync}>開始唱了</button>
+        <button className="btn plain" onClick={() => setSync(false)}>先不要對</button>
+      </> : marking ? <>
         <p className="center">唱到放大的那一句時，按一下（{i + 1}/{lines.length}）</p>
         <button className="btn main" onClick={mark}>這句開始了</button>
         <div className="row"><button className="btn plain grow" disabled={!i} onClick={() => { const b = i - 1; setI(b); const at = t[b]; if (at != null) pl.current?.seekTo(Math.max(0, at - 3), true) }}>退回一句</button><button className="btn plain grow" onClick={() => { setMarking(false); setI(0) }}>先到這裡</button></div>

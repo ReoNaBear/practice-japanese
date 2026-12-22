@@ -243,6 +243,10 @@ const flows = {
     await y.evaluate(() => { window.__t = 7 }); await wait(400); assert(await at() === 1, '沒有跟著時間走')
     await click(y, '重複這句'); await y.evaluate(() => { window.__t = 9.9 }); await wait(400)
     assert(await at() === 1 && await y.evaluate(() => window.__seek) === 5.75, '沒有重複')
+    await click(y, '重複這句'); await y.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true })); await click(y, '從頭對一次'); await y.evaluate(() => { window.__t = 4.25 }); await wait(300); assert(await at() === 0, '對時間時不該往下跑'); await click(y, '開始唱了')
+    { const g = (await store(y)).songs[0]; assert(g.t.join() === '4,8,12' && g.own, '整首沒有一起挪 ' + g.t) }
+    await y.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true })); await click(y, '歌詞快一點'); assert((await store(y)).songs[0].t.join() === '3.5,7.5,11.5', '快一點沒作用')
+    await y.evaluate(() => { window.__t = 8 }); await wait(400); assert(await at() === 1, '挪完沒有跟著走')
     await click(y, '放慢'); assert(await y.evaluate(() => window.__r) === 0.75, '沒有放慢'); await shot(y, 'sing-video')
     const v = await y.evaluate(async () => { scrollTo(0, 9999); await new Promise(r => setTimeout(r, 200)); return [scrollY, document.querySelector('.video').getBoundingClientRect().top] }); assert(v[0] < 90 || v[1] === 0, '影片沒有固定在上面 ' + v)
     return ''

@@ -5,6 +5,8 @@ import { hasJaVoice, say } from '../lib/audio'
 import { addCards, get, put, useStore, type MySong } from '../lib/store'
 import { native, saveFile, voice } from '../lib/native'
 import { addSongFiles, songFile } from '../lib/songfile'
+import { songGuide } from '../lib/songguide'
+import type { Guide } from '../lib/store'
 import { reading } from '../lib/kana'
 import { Sing } from '../ui/Sing'
 import { go, Head, Jp, KanaRoma, Lyric, playItem, Roma, RomaSwitch } from '../ui/bits'
@@ -16,6 +18,11 @@ function Links({ t, a }: { t: string; a: string }) {
 function List({ items }: { items: Item[] }) {
   const s = useStore()
   return <div className="opts">{items.map((w, i) => <button key={i} className="item" onClick={() => playItem(w)}><span className="grow"><Jp s={w.j} cls="jp mid" />　{w.z}<br /><Roma s={w.j} /></span>{'w:' + w.j in s.cards ? <span className="tag">學過</span> : <span aria-hidden>🔊</span>}</button>)}</div>
+}
+function SongGuide({ guide }: { guide: Guide }) {
+  return <div className="card"><h2>這首歌在唱什麼</h2><p>{guide.about}</p>
+    <details><summary>每一段的意思</summary><ol className="parts">{guide.parts.map((p, i) => <li key={i}>{p}</li>)}</ol></details>
+    <details><summary>先認識這幾個說法</summary>{guide.points.map(([j, z], i) => <button key={i} className="line hear" onClick={() => say(reading(j).replace(/〜/g, ''))}><Jp s={j} cls="jp mid" /><div>{z.split(/(\S*\[\S+?\]\S*)/).map((t, k) => (t.includes('[') ? <Jp key={k} s={t} /> : t))}</div></button>)}</details></div>
 }
 const GROUPS: [string, string][] = [['show', '現役歌王、日韓歌王戰唱過的歌'], ['chage', '恰克與飛鳥'], ['classic', '日本經典']]
 
@@ -42,9 +49,10 @@ export function Songs() {
 export function SongPack({ id }: { id: string }) {
   const s = useStore(), x = songs.find(y => y.id === id) as Song | undefined
   if (!x) return <main><Head title="找不到這首歌" back={() => go('songs')} /></main>
-  const fresh = x.words.filter(w => !('w:' + w.j in s.cards)), mine = s.songs.find(m => m.title === x.title)
+  const fresh = x.words.filter(w => !('w:' + w.j in s.cards)), mine = s.songs.find(m => m.title === x.title && m.artist === x.artist), guide = songGuide(x.title, x.artist)
   return <main><Head title="歌曲預習" back={() => go('songs')} />
     <div className="card"><h1 lang="ja">{x.title}</h1><p className="muted" lang="ja">{x.read}／{x.artist}</p><p>{x.note}</p><Links t={x.title} a={x.artist} /></div>
+    {guide && <SongGuide guide={guide} />}
     <div className="card"><h2>先認識歌裡的字</h2><p className="muted">先學這幾個，聽的時候抓到熟悉的字會很開心。</p><List items={x.words} />
       {fresh.length > 0 ? <button className="btn main" onClick={() => addCards(fresh.map(w => ({ k: 'w:' + w.j })))}>把 {fresh.length} 個新字加進複習</button> : <p className="note good">這些字都在複習裡了。</p>}</div>
     <div className="card"><h2>看整首歌詞</h2><p className="muted">歌詞有著作權，app 不能直接附上。找到歌詞後複製，貼進來就會自動標唸法和意思，只存在這台裝置裡。</p><button className="btn" onClick={() => (mine ? go('my/' + mine.id) : go('import/' + x.id))}>{mine ? '打開我貼好的歌詞' : '貼上這首歌的歌詞'}</button></div>
@@ -90,18 +98,17 @@ export function MySongPage({ id }: { id: string }) {
   useEffect(() => { if (native) voice.check().then(() => again(1)) }, [])
   const lines = useMemo(() => (st === 'ok' && m ? m.text.split(/\r?\n/).map(l => analyzeLine(l.trim(), m.fix)) : []), [st, m?.text, m?.fix])
   if (!m) return <main><Head title="找不到這首歌" back={() => go('songs')} /></main>
+  const guide = m.guide ?? songGuide(m.title, m.artist)
   const uniq = [...new Map(lines.flat().filter(p => p.word).map(p => [p.card!, p])).values()]
   const known = uniq.filter(p => isKnown(p, s.cards)), fresh = uniq.filter(p => !isKnown(p, s.cards) && p.zh)
   const add = (ps: Piece[]) => addCards(ps.map(p => ({ k: 'w:' + p.card, z: p.zh })))
   const patch = (p: Partial<MySong>) => put({ songs: s.songs.map(y => (y.id === id ? { ...y, ...p } : y)) })
-  if (sing && st === 'ok') return <Sing title={m.title} back={() => setSing(false)} lines={lines.filter(l => l.length).map(l => ({ j: l.map(p => p.ruby).join(''), say: spoken(l), parts: l.map(p => ({ s: p.ruby, tail: p.tail })) }))} video={{ yt: m.yt, t: m.t, save: p => patch(p) }} />
+  if (sing && st === 'ok') return <Sing title={m.title} back={() => setSing(false)} lines={lines.filter(l => l.length).map(l => ({ j: l.map(p => p.ruby).join(''), say: spoken(l), parts: l.map(p => ({ s: p.ruby, tail: p.tail })) }))} video={{ yt: m.yt, t: m.t, save: p => patch({ ...p, own: true }) }} />
   const word = (ps: Piece[], k: number) => (s.set.lyRoma ? <KanaRoma s={ps[k].ruby} tail={ps[k].tail} next={ps[k + 1]?.ruby} /> : <Jp s={ps[k].ruby} />)
   const pickW = (p: Piece) => { setSel(p); setFix(''); say(spoken([p])) }
   return <main style={sel ? { paddingBottom: '22rem' } : undefined}><Head title={m.title} back={() => go('songs')} />
     <Links t={m.title} a={m.artist} />
-    {m.guide && <div className="card"><h2>這首歌在唱什麼</h2><p>{m.guide.about}</p>
-      <details><summary>每一段的意思</summary><ol className="parts">{m.guide.parts.map((p, i) => <li key={i}>{p}</li>)}</ol></details>
-      <details><summary>先認識這幾個說法</summary>{m.guide.points.map(([j, z], i) => <button key={i} className="line hear" onClick={() => say(reading(j).replace(/〜/g, ''))}><Jp s={j} cls="jp mid" /><div>{z.split(/(\S*\[\S+?\]\S*)/).map((t, k) => (t.includes('[') ? <Jp key={k} s={t} /> : t))}</div></button>)}</details></div>}
+    {guide && <SongGuide guide={guide} />}
     {st === 'load' && <p className="note" role="status">正在準備字典，第一次會久一點，請稍等…</p>}
     {st === 'bad' && <div className="note warn" role="alert"><p>字典沒有下載成功，請確認網路後再試一次。</p><button className="btn" onClick={load}>再試一次</button></div>}
     {st === 'ok' && <>

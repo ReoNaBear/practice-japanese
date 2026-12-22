@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { align, kanaRoma, reading, romaji, surface } from './lib/kana'
 import { grade, GAP, miss, readState, today, weakKeys, type Card } from './lib/store'
 import { mergeSongs, readSongs } from './lib/songfile'
+import { songGuide } from './lib/songguide'
 import { lineAt, videoId } from './lib/youtube'
 import { priceQs } from './pages/More'
 import { allergyLine } from './pages/Trip'
@@ -95,12 +96,22 @@ describe('旅行和跟唱', () => {
   it('依時間找到現在這句', () => { expect(lineAt([1, 5, null, 9], 0)).toBe(-1); expect(lineAt([1, 5, null, 9], 6)).toBe(1); expect(lineAt([1, 5, null, 9], 20)).toBe(3) })
 })
 describe('傳歌給家人', () => {
+  it('每首預設歌曲都能找到對應解說，歌手不同不會誤配', () => {
+    for (const song of songs) expect(songGuide(song.title, song.artist)?.about, song.title).toBeTruthy()
+    expect(songGuide(songs[0].title, '另一位歌手')).toBeUndefined()
+  })
   const a = { id: 'a', title: '歌一', artist: '甲', text: '春が来た', fix: { 春: 'はる' }, yt: 'M7lc1UVf-VE', t: [1] }
   it('只加新歌,同一首更新,原本的都留著', () => {
     const r = mergeSongs([a, { ...a, id: 'b', title: '歌二' }], [{ ...a, id: 'z', text: '花が咲く', t: undefined, fix: { 花: 'はな' } }, { ...a, id: 'c', title: '歌三' }])
     expect([r.added, r.updated, r.songs.length]).toEqual([1, 1, 3])
     expect(r.songs[0]).toMatchObject({ id: 'a', text: '花が咲く', yt: a.yt, fix: { 春: 'はる', 花: 'はな' } })
     expect(r.songs[0].t).toBeUndefined()
+  })
+  it('自己調過的影片時間,更新歌曲檔時不會被蓋掉', () => {
+    const o = { id: 'a', title: '春', artist: '', text: '春', fix: {}, yt: 'aaaaaaaaaaa', t: [5], own: true }, n = { ...o, yt: 'bbbbbbbbbbb', t: [1], own: undefined }
+    expect(mergeSongs([o], [n]).songs[0]).toMatchObject({ yt: 'aaaaaaaaaaa', t: [5], own: true })
+    expect(mergeSongs([{ ...o, own: undefined }], [n]).songs[0]).toMatchObject({ yt: 'bbbbbbbbbbb', t: [1] })
+    expect(mergeSongs([o], [{ ...n, own: true }]).songs[0].t).toEqual([1])
   })
   it('解說會一起讀進來,格式不對的就略過', () => {
     const g = { about: '春天的歌', parts: ['第一段', 3], points: [['春[はる]', '春天'], ['x']] }
