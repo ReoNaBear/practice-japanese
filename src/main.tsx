@@ -10,6 +10,7 @@ import { Course, Exam, Home, LessonPage, Review } from './pages/Learn'
 import { KanaPage, WritePage } from './pages/Kana'
 import { Notes, Trip } from './pages/Trip'
 import { Drill, More, Price } from './pages/More'
+import { backKey } from './lib/native'
 import { dropOldData } from './lib/offline'
 import { FolkPage, Import, MySongPage, SongPack, Songs } from './pages/Songs'
 import { Settings } from './pages/Settings'
@@ -25,6 +26,7 @@ function App() {
 }
 // 課程改版後不再使用的複習卡清掉,避免一直排在待複習裡
 { const c = get().cards, old = Object.keys(c).filter(k => k[0] === 'w' && !c[k].z && !wordIndex.has(k.slice(2))); if (old.length) put({ cards: Object.fromEntries(Object.entries(c).filter(([k]) => !old.includes(k))) }) }
+backKey()
 dropOldData().catch(() => {})
 navigator.storage?.persist?.().catch(() => {})
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

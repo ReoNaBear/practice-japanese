@@ -7,10 +7,12 @@ const cache = (urlPattern: RegExp, cacheName: string) => ({ urlPattern, handler:
 export default defineConfig({
   base: './',
   resolve: { alias: { path: 'path-browserify' } },
-  build: { chunkSizeWarningLimit: 1200 },
+  build: { outDir: process.env.APK === '1' ? 'dist-app' : 'dist', chunkSizeWarningLimit: 1200 },
   plugins: [
     react(),
     VitePWA({
+      // 打包成 APK 時檔案都在裡面,不需要離線快取,留著反而會看到舊內容
+      disable: process.env.APK === '1',
       registerType: 'autoUpdate',
       workbox: {
         globPatterns: ['*.{js,css,html,png}', 'assets/*'], globIgnores: ['audio/**', 'dict/**', 'data/**'],

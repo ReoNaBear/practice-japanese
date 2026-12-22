@@ -1,3 +1,4 @@
+import { native } from './native'
 import { get } from './store'
 let el: HTMLAudioElement | null = null
 /** 每次播放換一個號碼;舊的播放結束時就不會誤觸下一句 */
@@ -15,6 +16,7 @@ export function stopAll() { stop(); stoppers.forEach(f => f()) }
 export const audioUrl = (id: string) => new URL(`./audio/${id}.mp3`, document.baseURI).href
 /** 播放是分段抓檔,不會自動留在手機;另外存一份完整的,之後沒網路也能聽 */
 async function keep(id: string) {
+  if (native) return
   try {
     const c = await caches.open('mama-audio'), u = audioUrl(id)
     if (await c.match(u)) return

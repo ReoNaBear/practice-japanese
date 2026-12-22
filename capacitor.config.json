@@ -1,0 +1,6 @@
+{
+  "appId": "io.github.reonabear.nihongo",
+  "appName": "日文時光",
+  "webDir": "dist-app",
+  "android": { "backgroundColor": "#f5f2e9" }
+}
