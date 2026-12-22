@@ -1,0 +1,74 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { kanaAudio, lessons, type Item } from '../lib/course'
+import { play } from '../lib/audio'
+import { hasKanji, romaji, toHira } from '../lib/kana'
+import { Bar, Jp, playItem, Roma } from './bits'
+
+export type Q = { key: string; type: 'hear' | 'mean' | 'say' | 'kana' | 'order'; item?: Item; ch?: string; pool: string[] }
+export const shuffle = <T,>(a: T[]): T[] => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]] } return b }
+export const playKana = (k: string, slow?: boolean) => play(kanaAudio[toHira(k)], k, slow)
+
+/** 選項:答案加上三個意思(或聲音)不同的 */
+function pick(ans: string, pool: string[], same: (x: string) => string): string[] {
+  const seen = new Set([same(ans)]), out = [ans]
+  for (const x of shuffle(pool)) { if (out.length === 4) break; if (!seen.has(same(x))) { seen.add(same(x)); out.push(x) } }
+  return shuffle(out)
+}
+export function wordQ(w: Item, near: Item[], i: number): Q {
+  const all = lessons.flatMap(l => l.words)
+  const pool = [...near, ...shuffle(all).slice(0, 12)].filter(x => x.z !== w.z && x.j !== w.j)
+  const type = (['mean', 'hear', 'say'] as const)[i % 3]
+  return { key: 'w:' + w.j, type, item: w, pool: type === 'say' ? pool.map(x => x.j) : pool.map(x => x.z) }
+}
+export const kanaQ = (k: string, near: string[]): Q => ({ key: 'k:' + k, type: 'kana', ch: k, pool: near })
+export const orderQ = (s: Item): Q => ({ key: 's:' + s.j, type: 'order', item: s, pool: [] })
+
+/** 一題一題來;答錯的放到最後再試一次,第一次作答才算進複習成績 */
+export function Quiz({ qs, onAnswer, onDone }: { qs: Q[]; onAnswer?: (key: string, ok: boolean) => void; onDone: (right: number) => void }) {
+  const [list, setList] = useState(qs)
+  const [i, setI] = useState(0)
+  const [got, setGot] = useState<string | null>(null)
+  const [built, setBuilt] = useState<number[]>([])
+  const first = useRef(new Map<string, boolean>())
+  const q = list[i], w = q.item
+  const chunks = useMemo(() => (q.type === 'order' ? shuffle(w!.j.split(' ').map((t, n) => ({ t, n }))) : []), [i])
+  const ans = q.type === 'kana' ? q.ch! : q.type === 'say' ? w!.j : w!.z
+  const opts = useMemo(() => pick(ans, q.pool, q.type === 'kana' ? k => romaji(k) : x => x), [i])
+  const sound = (slow?: boolean) => (q.type === 'kana' ? playKana(q.ch!, slow) : playItem(w!, slow))
+  useEffect(() => { if (q.type === 'kana' || q.type === 'hear') sound() }, [i])
+  const settle = (ok: boolean, label: string) => {
+    if (got) return
+    setGot(label); if (q.type !== 'kana') sound()
+    if (!first.current.has(q.key)) { first.current.set(q.key, ok); onAnswer?.(q.key, ok) }
+    if (!ok) setList([...list, q])
+  }
+  const next = () => {
+    setGot(null); setBuilt([])
+    if (i + 1 >= list.length) onDone([...first.current.values()].filter(Boolean).length); else setI(i + 1)
+  }
+  const right = q.type === 'order' ? got === 'ok' : got === ans
+  const madeWord = (idx: number) => {
+    const b = [...built, idx]; setBuilt(b)
+    if (b.length === chunks.length) settle(b.map(x => chunks[x].t).join(' ') === w!.j, b.map(x => chunks[x].t).join(' ') === w!.j ? 'ok' : 'no')
+  }
+  return (
+    <div className="card" data-quiz={q.type} data-answer={ans}>
+      <Bar v={i / list.length} />
+      <p className="muted">{{ kana: '聽聲音，選出是哪一個字', hear: '聽聲音，選出意思', mean: '這是什麼意思？', say: '日文怎麼說？', order: '照順序點，排成一句日文' }[q.type]}</p>
+      <div className="center card" style={{ border: 0, padding: '.4rem' }}>
+        {q.type === 'mean' && <><Jp s={w!.j} cls="jp big" /><Roma s={w!.j} /></>}
+        {(q.type === 'say' || q.type === 'order') && <h2 style={{ fontSize: '1.5rem' }}>{w!.z}</h2>}
+        {q.type === 'hear' && got && <Jp s={w!.j} cls="jp big" />}
+        {(q.type === 'kana' || q.type === 'hear' || (q.type === 'mean') || got) && <div className="row" style={{ justifyContent: 'center' }}><button className="btn" onClick={() => sound()}>🔊 再聽一次</button><button className="btn plain" onClick={() => sound(true)}>慢慢唸</button></div>}
+      </div>
+      {q.type === 'order' ? <>
+        <div className="chips note" aria-label="排好的句子">{built.map(x => <span key={x} className="chip"><Jp s={chunks[x].t} /></span>)}</div>
+        <div className="chips">{chunks.map((c, x) => <button key={x} data-n={c.n} className={'chip ' + (built.includes(x) ? 'used' : '')} disabled={built.includes(x) || !!got} onClick={() => madeWord(x)}><Jp s={c.t} /></button>)}</div>
+        {!got && built.length > 0 && <button className="btn plain" onClick={() => setBuilt(built.slice(0, -1))}>退回一格</button>}
+      </> : <div className={'opts ' + (q.type === 'kana' ? 'two' : '')}>
+        {opts.map(o => <button key={o} disabled={!!got} className={`opt ${q.type === 'kana' ? 'kana' : ''} ${got && o === ans ? 'good' : got === o ? 'miss' : ''}`} onClick={() => settle(o === ans, o)}>{q.type === 'kana' || q.type === 'say' ? <Jp s={o} cls={hasKanji(o) ? 'jp mid' : ''} /> : o}</button>)}
+      </div>}
+      {got && <><div className={'note ' + (right ? 'good' : 'warn')} role="status">{right ? '答對了！' : <>沒關係，正確的是「{q.type === 'kana' ? <><span lang="ja">{q.ch}</span>（{romaji(q.ch!)}）</> : <Jp s={w!.j} />}{q.type !== 'kana' && `　${w!.z}`}」，等一下會再出現一次。</>}</div><button className="btn main" onClick={next}>下一題</button></>}
+    </div>
+  )
+}

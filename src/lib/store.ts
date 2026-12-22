@@ -1,0 +1,55 @@
+import { useSyncExternalStore } from 'react'
+import type { Lesson } from './course'
+
+export type Card = { b: number; d: number; z?: string }
+export type MySong = { id: string; title: string; artist: string; text: string; fix: Record<string, string> }
+export type State = {
+  v: 1
+  done: Record<string, number>
+  cards: Record<string, Card>
+  mins: Record<number, number>
+  at: { id: string; step: number } | null
+  songs: MySong[]
+  set: { size: number; romaji: boolean; slow: boolean; rest: number }
+}
+const KEY = 'mama-nihongo'
+const fresh = (): State => ({ v: 1, done: {}, cards: {}, mins: {}, at: null, songs: [], set: { size: 1, romaji: true, slow: false, rest: 30 } })
+
+export function readState(text: string | null): State {
+  if (!text) return fresh()
+  const o = JSON.parse(text)
+  if (!o || o.v !== 1 || typeof o.done !== 'object' || typeof o.cards !== 'object') throw new Error('不是學習紀錄')
+  const f = fresh()
+  return { ...f, ...o, songs: Array.isArray(o.songs) ? o.songs : [], set: { ...f.set, ...o.set } }
+}
+let state: State
+try { state = readState(globalThis.localStorage?.getItem(KEY) ?? null) } catch { state = fresh() }
+const subs = new Set<() => void>()
+export const get = () => state
+export function put(p: Partial<State>) {
+  state = { ...state, ...p }
+  try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* 空間不足時至少這次還能繼續用 */ }
+  subs.forEach(f => f())
+}
+export const useStore = () => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), get)
+
+/** 以當地時間計算的「第幾天」 */
+export const today = (now = new Date()) => Math.floor((now.getTime() - now.getTimezoneOffset() * 60000) / 86400000)
+export const GAP = [0, 1, 2, 4, 7, 15, 30, 60, 120]
+/** 答對往後延,答錯明天再看 */
+export function grade(c: Card, ok: boolean, day: number): Card {
+  const b = ok ? Math.min(c.b + 1, GAP.length - 1) : 1
+  return { ...c, b, d: day + GAP[b] }
+}
+export const dueKeys = (s: State, day = today()) => Object.keys(s.cards).filter(k => s.cards[k].d <= day).sort((a, b) => s.cards[a].d - s.cards[b].d || s.cards[a].b - s.cards[b].b)
+
+export function addCards(keys: { k: string; z?: string }[]) {
+  const cards = { ...state.cards }
+  for (const { k, z } of keys) cards[k] ??= { b: 1, d: today() + 1, ...(z ? { z } : {}) }
+  put({ cards })
+}
+export function finishLesson(l: Lesson) {
+  addCards([...(l.kana ?? []).map(k => ({ k: 'k:' + k })), ...l.words.map(w => ({ k: 'w:' + w.j }))])
+  put({ done: { ...state.done, [l.id]: state.done[l.id] ?? today() }, at: null })
+}
+export const answer = (k: string, ok: boolean) => state.cards[k] && put({ cards: { ...state.cards, [k]: grade(state.cards[k], ok, today()) } })

@@ -1,0 +1,106 @@
+import { createRequire } from 'node:module'
+import fs from 'node:fs'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { align, reading, romaji, surface } from './lib/kana'
+import { grade, GAP, readState, today } from './lib/store'
+import { tick } from './lib/rest'
+import { checkFree, checkStroke, type P } from './lib/strokes'
+import { analyzeLine, useTokenizer } from './lib/analyze'
+import { kanaAudio, lessons, songs, folk, stages, strokes } from './lib/course'
+
+describe('假名', () => {
+  it('羅馬拼音', () => {
+    expect(romaji('切[きっ]符[ぷ]')).toBe('kippu')
+    expect(romaji('コーヒー')).toBe('koohii')
+    expect(romaji('私[わたし]は 日本[にほん]へ 行[い]きます。', true)).toBe('watashi wa nihon e ikimasu')
+    expect(romaji('こんにちは')).toBe('konnichiwa')
+    expect(romaji('母[はは]')).toBe('haha')
+    expect(romaji('母[はは]は', true)).toBe('haha wa')
+    expect(romaji('雑誌[ざっし] マッチ')).toBe('zasshi matchi')
+  })
+  it('漢字和唸法對齊', () => {
+    expect(align('食べ物', 'たべもの')).toBe('食[た]べ物[もの]')
+    expect(align('抱きしめ', 'だきしめ')).toBe('抱[だ]きしめ')
+    expect(align('夜空', 'よぞら')).toBe('夜空[よぞら]')
+  })
+})
+describe('課程內容', () => {
+  it('105 課都有內容,編號不重複', () => {
+    expect(lessons).toHaveLength(105)
+    expect(new Set(lessons.map(l => l.id)).size).toBe(105)
+    for (const l of lessons) { expect(l.tip.length).toBeGreaterThan(8); expect(l.words.length).toBeGreaterThan(2) }
+  })
+  it('每個漢字都有標唸法、每段語音都存在', () => {
+    for (const w of [...lessons.flatMap(l => [...l.words, ...l.sents]), ...songs.flatMap(s => s.words), ...folk.flatMap(f => f.lines)]) {
+      expect(reading(w.j), w.j).not.toMatch(/[一-龯\[\]]/)
+      expect(fs.existsSync(`public/audio/${w.a}.mp3`), w.j).toBe(true)
+    }
+    for (const id of Object.values(kanaAudio)) expect(fs.existsSync(`public/audio/${id}.mp3`)).toBe(true)
+  })
+  it('單字假名齊全、筆順齊全', () => {
+    const one = stages.slice(0, 2).flatMap(s => s.lessons.flatMap(l => l.kana!)).filter(k => k.length === 1)
+    for (const k of one) expect(strokes[k]?.length, k).toBeGreaterThan(0)
+    expect(strokes['あ']).toHaveLength(3); expect(strokes['き']).toHaveLength(4); expect(strokes['ツ']).toHaveLength(3)
+  })
+})
+describe('複習與休息', () => {
+  it('答對延後、答錯隔天再來', () => {
+    expect(grade({ b: 1, d: 10 }, true, 10)).toEqual({ b: 2, d: 12 })
+    expect(grade({ b: 6, d: 10 }, false, 10)).toEqual({ b: 1, d: 11 })
+    expect(grade({ b: 8, d: 0 }, true, 0).d).toBe(GAP[8])
+  })
+  it('換日以當地時間為準', () => { expect(today(new Date(2026, 0, 2, 0, 1)) - today(new Date(2026, 0, 1, 23, 59))).toBe(1) })
+  it('不是備份的檔案會被擋下', () => { expect(() => readState('{"a":1}')).toThrow(); expect(readState('{"v":1,"done":{},"cards":{}}').set.rest).toBe(30) })
+  it('連續學 30 分鐘才提醒,離開 5 分鐘重新計算', () => {
+    let t = { sec: 0, last: 0 }
+    for (let s = 1; s <= 1800; s++) t = tick(t, s * 1000, true)
+    expect(t.sec).toBeCloseTo(1800)
+    expect(tick(t, 1800_000 + 299_000, false).sec).toBeCloseTo(1800)
+    expect(tick(t, 1800_000 + 300_000, true).sec).toBe(0)
+  })
+})
+describe('手寫判斷', () => {
+  const h: P[] = [[20, 50], [90, 50]], v: P[] = [[55, 10], [55, 95]]
+  it('描紅', () => {
+    expect(checkStroke([[24, 54], [86, 47]], h)).toBe('ok')
+    expect(checkStroke([[90, 50], [20, 50]], h)).toBe('reverse')
+    expect(checkStroke(v, h)).toBe('off')
+  })
+  it('自己寫:大小位置不拘,畫數和順序要對', () => {
+    const small = [h, v].map(s => s.map(p => [p[0] / 2 + 5, p[1] / 2 + 5] as P))
+    expect(checkFree(small, [h, v]).ok).toBe(true)
+    expect(checkFree([v, h], [h, v]).ok).toBe(false)
+    expect(checkFree([h], [h, v]).msg).toContain('2 畫')
+  })
+})
+describe('歌詞解析', () => {
+  beforeAll(async () => {
+    const k = createRequire(import.meta.url)('kuromoji')
+    const t = await new Promise<any>((ok, no) => k.builder({ dicPath: 'node_modules/kuromoji/dict/' }).build((e: unknown, x: unknown) => (e ? no(e) : ok(x))))
+    useTokenizer(t, JSON.parse(fs.readFileSync('public/data/zhdict.json', 'utf8')))
+  }, 30000)
+  const kn = (s: string, fix = {}) => analyzeLine(s, fix).map(p => reading(p.ruby)).join('')
+  it('修正常見的唸法誤判', () => {
+    expect(kn('二人の夜')).toBe('ふたりのよる')
+    expect(kn('ずっと側にいるよ')).toBe('ずっとそばにいるよ')
+    expect(kn('一人で泣いた')).toBe('ひとりでないた')
+    expect(kn('時が過ぎても')).toBe('ときがすぎても')
+    expect(kn('日本の歌')).toBe('にほんのうた')
+    expect(kn('これは何ですか')).toBe('これはなんですか')
+    expect(kn('何も言わない')).toBe('なにもいわない')
+  })
+  it('整句課文的唸法大多正確', () => {
+    const all = lessons.flatMap(l => l.sents), bad = all.filter(s => kn(surface(s.j)) !== reading(s.j).replace(/ /g, ''))
+    console.log('唸法正確', all.length - bad.length, '/', all.length, bad.map(s => surface(s.j) + '→' + kn(surface(s.j))))
+    expect(bad.length / all.length).toBeLessThan(0.06)
+  })
+  it('動詞變化合成一個詞,找得到原形和意思', () => {
+    const p = analyzeLine('君に会いたかった').find(x => x.base === '会う')!
+    expect(p.sf).toBe('会いたかった'); expect(p.zh).toContain('見面'); expect(p.notes.join()).toContain('想要')
+    expect(analyzeLine('抱きしめて').some(x => x.zh?.includes('擁抱'))).toBe(true)
+  })
+  it('括號標音、自己改的唸法都會採用', () => {
+    expect(kn('二人の運命(さだめ)')).toBe('ふたりのさだめ')
+    expect(kn('瞬間を', { 瞬間: 'とき' })).toBe('ときを')
+  })
+})
