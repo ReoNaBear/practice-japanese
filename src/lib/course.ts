@@ -7,8 +7,9 @@ export type Lesson = { id: string; title: string; tip: string; kana?: string[]; 
 export type Stage = { id: string; title: string; goal: string; lessons: Lesson[] }
 export type Song = { id: string; title: string; read: string; artist: string; group: string; note: string; words: Item[] }
 export type Folk = { id: string; title: string; read: string; by: string; note: string; lines: Item[] }
-const c = raw as unknown as { stages: Stage[]; songs: Song[]; folk: Folk[]; kanaAudio: Record<string, string>; vocab: Record<string, { id: string; title: string; n: number }[]> }
-export const { stages, songs, folk, kanaAudio, vocab } = c
+export type Sign = Item & { kind: string; sub: string; more: string }
+const c = raw as unknown as { ver: string; signs: Sign[]; allergens: Item[]; phrases: Record<'hotel' | 'sos' | 'med', Item>; prices: (Item & { n: number })[][]; stages: Stage[]; songs: Song[]; folk: Folk[]; kanaAudio: Record<string, string>; vocab: Record<string, { id: string; title: string; n: number }[]> }
+export const { stages, songs, folk, kanaAudio, vocab, ver, signs, allergens, phrases, prices } = c
 export const strokes = strokesRaw as Record<string, string[]>
 export const lessons = stages.flatMap(s => s.lessons)
 export const stageOf = (id: string) => stages.find(s => s.lessons.some(l => l.id === id))!
@@ -17,6 +18,8 @@ export const lessonById = (id: string) => lessons.find(l => l.id === id)
 export const wordIndex = new Map<string, Item>()
 for (const w of [...lessons.flatMap(l => l.words), ...songs.flatMap(s => s.words)]) if (!wordIndex.has(w.j)) wordIndex.set(w.j, w)
 
+/** 會話句子,小抄收藏用 */
+export const sentIndex = new Map<string, Item>(lessons.flatMap(l => l.sents).map(s => [s.j, s]))
 export type Phase = { n: number; name: string; goal: string; ids: string[]; level?: 5 | 4 }
 export const PHASES: Phase[] = [
   { n: 1, name: '看懂假名、旅行能溝通', goal: '看得懂日文字母，會打招呼、買東西、點餐和問路', ids: ['h', 'k', 'li', 'ta', 'st'] },
@@ -30,7 +33,7 @@ export const phaseStages = (p: Phase) => stages.filter(s => p.ids.includes(s.id)
 export const phaseLessons = (p: Phase) => phaseStages(p).flatMap(s => s.lessons)
 /** 主題單字用到才下載 */
 export async function loadVocab(id: string): Promise<Lesson | undefined> {
-  const r = await fetch(`./data/vocab/n${id[1]}.json`)
+  const r = await fetch(`./data/vocab/n${id[1]}.json?v=${ver}`)
   if (!r.ok) throw new Error('單字下載失敗')
   return ((await r.json()) as Lesson[]).find(x => x.id === id)
 }

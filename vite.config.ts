@@ -14,7 +14,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       workbox: {
         globPatterns: ['*.{js,css,html,png}', 'assets/*'], globIgnores: ['audio/**', 'dict/**', 'data/**'],
-        runtimeCaching: [cache(/\/audio\/.*\.mp3$/, 'mama-audio'), cache(/\/dict\/.*\.bin$/, 'mama-dict'), cache(/\/data\/.*\.json$/, 'mama-data')],
+        runtimeCaching: [cache(/\/audio\/.*\.mp3$/, 'mama-audio'), cache(/\/dict\/.*\.bin$/, 'mama-dict'), cache(/\/data\/.*\.json(\?.*)?$/, 'mama-data')],
       },
       manifest: {
         name: '媽媽的日文時光', short_name: '日文時光', description: '慢慢學，看得懂、會唱、能開口', lang: 'zh-Hant-TW',

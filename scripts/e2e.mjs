@@ -1,7 +1,8 @@
-// 用真的瀏覽器走過主要流程:先 npm run build,再 node scripts/e2e.mjs [截圖資料夾]
+// 用真的瀏覽器走過主要流程:先 npm run build,再 node scripts/e2e.mjs [截圖資料夾] [只跑這些流程…]
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
 import fs from 'node:fs'
+import { AsyncLocalStorage } from 'node:async_hooks'
 
 const out = process.argv[2]
 if (out) fs.mkdirSync(out, { recursive: true })
@@ -9,11 +10,14 @@ const srv = await preview({ preview: { port: 4188, strictPort: true }, logLevel:
 const URL0 = 'http://localhost:4188/'
 const b = await puppeteer.launch({ executablePath: process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] })
 const errs = []
+// 每個流程記住自己開的分頁,跑完就關,不然聲音資源會被佔滿
+const mine = new AsyncLocalStorage()
 const assert = (c, m) => { if (!c) throw new Error(m) }
 const wait = ms => new Promise(r => setTimeout(r, ms))
 
 async function open(hash, seed, w = 390, h = 844) {
-  const p = await (await b.createBrowserContext()).newPage()
+  const ctx = await b.createBrowserContext(), p = await ctx.newPage()
+  mine.getStore()?.push(ctx)
   await p.setViewport({ width: w, height: h, hasTouch: w < 800, isMobile: w < 800 })
   p.on('pageerror', e => errs.push(hash + ' ' + e.message))
   p.on('console', m => m.type() === 'error' && errs.push(hash + ' ' + m.text()))
@@ -173,7 +177,7 @@ const flows = {
     return ''
   },
   async 其他頁面() {
-    for (const [h, n] of [['kana', 'chart'], ['write/ツ', 'write-page'], ['course', 'course'], ['songs', 'songs'], ['song/s1', 'pack'], ['folk/f6', 'folk'], ['talk', 'talk'], ['set', 'set']]) {
+    for (const [h, n] of [['kana', 'chart'], ['write/ツ', 'write-page'], ['course', 'course'], ['songs', 'songs'], ['song/s1', 'pack'], ['folk/f6', 'folk'], ['talk', 'talk'], ['notes', 'notes'], ['more', 'more'], ['price', 'price'], ['set', 'set']]) {
       for (const size of [1, 2]) {
         const p = await open(h, `localStorage['mama-nihongo']=JSON.stringify({v:1,done:{},cards:{},set:{size:${size}}})`, size === 2 ? 340 : 390)
         await p.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true }))
@@ -184,6 +188,62 @@ const flows = {
       }
     }
     await shot(await open('', undefined, 1100, 800), 'desktop')
+    return ''
+  },
+  async 聽力價錢招牌和常錯的字() {
+    await Promise.all(['hear', 'price0', 'price1', 'price2', 'sign'].map(async k => {
+      const p = await open('drill/' + k); await noOverflow(p, k); await shot(p, 'drill-' + k)
+      const n = await quiz(p); assert(n >= 8 && (await text(p)).includes('練習完成'), k + ' 沒走完 ' + n)
+    }))
+    const p = await open('drill/weak', `if(!localStorage.seeded){localStorage.seeded=1;localStorage['mama-nihongo']=JSON.stringify({v:1,done:{},cards:{'k:つ':{b:1,d:99999,m:2},'k:あ':{b:1,d:99999,m:1}},set:{}})}`)
+    assert(await quiz(p) === 1, '常錯題數不對')
+    const c = (await store(p)).cards['k:つ']; assert(c.m === 1 && c.b === 1 && c.d === 99999, '常錯次數不對 ' + JSON.stringify(c))
+    return ''
+  },
+  async 小抄() {
+    const p = await open('notes')
+    await click(p, '蛋'); await click(p, '花生'); assert((await text(p)).includes('我對蛋、花生過敏'), '過敏句子不對')
+    await p.type('textarea', 'テストホテル\n東京都1-2-3'); await p.click('h1'); await wait(100)
+    await click(p, '放大給對方看'); await wait(100); assert((await text(p)).includes('東京都1-2-3'), '地址沒出現'); await shot(p, 'note-big')
+    await p.goto(URL0 + '#talk'); await p.waitForFunction(() => document.querySelector('details'))
+    await p.evaluate(() => { document.querySelectorAll('details')[1].open = true; document.querySelectorAll('details')[1].querySelector('.item').click() })
+    await wait(100); await click(p, '☆ 放進我的小抄')
+    await p.goto(URL0 + '#notes'); await p.reload(); await p.waitForSelector('main')
+    const s = (await store(p)).trip; assert(s.fav.length === 1 && s.allergy.length === 2 && s.hotel.includes('東京都'), '小抄沒存 ' + JSON.stringify(s))
+    assert(!(await text(p)).includes('就會出現在這裡。\n在日本'), '收藏沒出現')
+    return ''
+  },
+  async 跟唱() {
+    const p = await open('folk/f6'); await click(p, '跟著一句一句唱'); await wait(200); await noOverflow(p, '跟唱')
+    await click(p, '播放'); await wait(300); await shot(p, 'sing')
+    await p.waitForFunction(() => document.querySelectorAll('.ly')[1].classList.contains('now'), { timeout: 20000, polling: 200 })
+    await click(p, '暫停'); await wait(100); assert((await text(p)).includes('播放'), '沒有暫停')
+    // 假的播放器:時間由測試控制
+    const y = await open('songs', `if(!localStorage.seeded){localStorage.seeded=1;localStorage['mama-nihongo']=JSON.stringify({v:1,done:{},cards:{},set:{},songs:[{id:'t1',title:'測試',artist:'',text:'春が来た\\n花が咲く\\n山に行く',fix:{}}]})};
+      window.__t=0;window.YT={Player:function(el,o){const me=this;window.__p=me;el.textContent='影片';me.getCurrentTime=()=>window.__t;me.seekTo=s=>{window.__t=s;window.__seek=s};me.playVideo=()=>o.events.onStateChange({data:1});me.pauseVideo=()=>o.events.onStateChange({data:2});me.setPlaybackRate=r=>{window.__r=r};me.destroy=()=>{};setTimeout(()=>o.events.onReady({target:me}),20)}}`)
+    await y.goto(URL0 + '#my/t1'); await y.waitForFunction(() => [...document.querySelectorAll('button')].some(x => x.innerText.startsWith('跟唱')), { timeout: 40000, polling: 200 })
+    await click(y, '跟唱'); await y.evaluate(() => { document.querySelector('details').open = true })
+    await y.type('input', 'https://youtu.be/M7lc1UVf-VE'); await click(y, '用這支影片'); await wait(200)
+    await click(y, '開始對時間')
+    for (const t of [2, 6, 10]) { await y.evaluate(t => { window.__t = t }, t); await click(y, '這句開始了') }
+    const saved = (await store(y)).songs[0]; assert(saved.yt === 'M7lc1UVf-VE' && saved.t.join() === '1.75,5.75,9.75', '時間沒存 ' + JSON.stringify(saved))
+    const at = () => y.$$eval('.ly', e => e.findIndex(x => x.classList.contains('now')))
+    await y.evaluate(() => { window.__t = 7 }); await wait(400); assert(await at() === 1, '沒有跟著時間走')
+    await click(y, '重複這句'); await y.evaluate(() => { window.__t = 9.9 }); await wait(400)
+    assert(await at() === 1 && await y.evaluate(() => window.__seek) === 5.75, '沒有重複')
+    await click(y, '放慢'); assert(await y.evaluate(() => window.__r) === 0.75, '沒有放慢'); await shot(y, 'sing-video')
+    return ''
+  },
+  async 全部下載後斷網() {
+    const p = await open('set'); await p.evaluate(async () => { await navigator.serviceWorker.ready }); await wait(500); await p.reload(); await p.waitForSelector('main')
+    await click(p, '開始下載')
+    await p.waitForFunction(() => document.body.innerText.includes('全部下載好了'), { timeout: 60000, polling: 300 })
+    await shot(p, 'offline'); await p.setOfflineMode(true)
+    for (const h of ['lesson/v4-41', 'import']) { await p.goto(URL0 + '#' + h); await p.reload(); await p.waitForSelector('main') }
+    const id = JSON.parse(fs.readFileSync('src/data/course.json', 'utf8')).prices[2][3].a
+    const t = await p.evaluate(async id => { const a = new Audio(`./audio/${id}.mp3`); await a.play(); for (let i = 0; i < 50 && a.currentTime < 0.3; i++) await new Promise(r => setTimeout(r, 100)); return [a.currentTime, a.duration, a.readyState, a.error?.message] }, id)
+    assert(t[0] >= 0.3, '斷網後沒有聲音 ' + t)
+    await p.type('input', '歌'); await p.type('textarea', '春風が吹く'); await click(p, '開始整理歌詞'); await p.waitForSelector('.tok', { timeout: 40000 })
     return ''
   },
   async 離線() {
@@ -197,13 +257,17 @@ const flows = {
 }
 let bad = 0
 const run = async ([n, f]) => {
-  const t = Date.now()
-  try { console.log('✓', n, await f(), Date.now() - t + 'ms') } catch (e) { bad++; console.log('✗', n, e.message) }
+  const t = Date.now(), own = []
+  try { console.log('✓', n, await mine.run(own, f), Date.now() - t + 'ms') } catch (e) { bad++; console.log('✗', n, e.message) }
+  await Promise.all(own.map(c => c.close().catch(() => {})))
 }
-// 麥克風只給最前面的分頁用,所以錄音流程要單獨先跑
-const solo = '對話錄音小考和手寫複習'
-await run([solo, flows[solo]])
-await Promise.all(Object.entries(flows).filter(([n]) => n !== solo).map(run))
+// 麥克風只給最前面的分頁用,跟唱要量聲音的時間,這兩個都單獨先跑
+const solo = ['對話錄音小考和手寫複習', '跟唱']
+const only = process.argv.slice(3), todo = Object.entries(flows).filter(([n]) => !only.length || only.includes(n))
+for (const x of todo.filter(([n]) => solo.includes(n))) await run(x)
+// 一次最多跑四個,太多一起跑會互相拖慢
+const queue = todo.filter(([n]) => !solo.includes(n))
+await Promise.all([0, 1, 2, 3].map(async () => { for (let x = queue.shift(); x; x = queue.shift()) await run(x) }))
 if (errs.length) { bad++; console.log('瀏覽器錯誤', [...new Set(errs)]) }
 await b.close()
 await srv.close()

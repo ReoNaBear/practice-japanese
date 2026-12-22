@@ -86,11 +86,36 @@ for (const n of [5, 4]) {
   vocab[n] = sets.map(x => ({ id: x.id, title: x.title, n: x.words.length }))
   fs.writeFileSync(`public/data/vocab/n${n}.json`, JSON.stringify(sets))
 }
-const course = { vocab, stages, folk, songs, kanaAudio }
+// 招牌、過敏原、價錢聽力
+const body = f => lines(f).filter(l => l[0] !== '#').map(l => l.split('|'))
+const signs = body('signs').map(([kind, j, sub, z, more]) => ({ kind, sub, more, ...item(j, z) }))
+const allergens = body('allergens').map(([j, z]) => item(j, z))
+const phrases = Object.fromEntries([['hotel', 'ここへ 行[い]って ください。', '請載我到這裡。'], ['sos', 'この 番号[ばんごう]に 電話[でんわ]して ください。', '請打這個電話。'], ['med', 'この 薬[くすり]を 飲[の]んで います。', '我正在吃這些藥。']].map(([k, j, z]) => [k, item(j, z)]))
+/** 金額的唸法,百和千有變音:300 さんびゃく、800 はっぴゃく、3000 さんぜん */
+function yen(n) {
+  const K = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'], R = ['', 'いち', 'に', 'さん', 'よん', 'ご', 'ろく', 'なな', 'はち', 'きゅう']
+  const HY = { 1: 'ひゃく', 3: 'さんびゃく', 6: 'ろっぴゃく', 8: 'はっぴゃく' }, SE = { 1: 'せん', 3: 'さんぜん', 8: 'はっせん' }
+  let j = ''
+  const add = (k, r) => { j += `${k}[${r}]` }
+  const m = Math.floor(n / 10000), t = Math.floor(n / 1000) % 10, h = Math.floor(n / 100) % 10, d = Math.floor(n / 10) % 10
+  if (n % 10) throw new Error('只支援到十位')
+  if (m) add(K[m] + '万', R[m] + 'まん')
+  if (t) add((t > 1 ? K[t] : '') + '千', SE[t] ?? R[t] + 'せん')
+  if (h) add((h > 1 ? K[h] : '') + '百', HY[h] ?? R[h] + 'ひゃく')
+  if (d) add((d > 1 ? K[d] : '') + '十', (d > 1 ? R[d] : '') + 'じゅう')
+  return j + '円[えん]です'
+}
+const PRICES = [[100, 150, 180, 200, 280, 300, 350, 400, 480, 500, 580, 600, 650, 700, 780, 800, 850, 900, 980], [1000, 1080, 1200, 1300, 1500, 1680, 1800, 2000, 2300, 2600, 2980, 3000, 3300, 3600, 3800, 4500, 5000, 5800, 6300, 7600, 8000, 8800, 9800], [10000, 12000, 13800, 16000, 18000, 20000, 23000, 28000, 30000, 36000, 48000, 58000, 68000, 83000, 98000]]
+const prices = PRICES.map(g => g.map(n => ({ n, ...item(yen(n), `${n.toLocaleString('en-US')} 日圓`) })))
+// 資料檔的版本:內容有變,手機才會抓新的
+const ver = crypto.createHash('sha1')
+for (const f of ['public/data/zhdict.json', 'public/data/vocab/n5.json', 'public/data/vocab/n4.json']) ver.update(fs.readFileSync(f))
+const course = { ver: ver.digest('hex').slice(0, 8), signs, allergens, phrases, prices, vocab, stages, folk, songs, kanaAudio }
 fs.writeFileSync('src/data/course.json', JSON.stringify(course))
 fs.writeFileSync('content/audio-list.json', JSON.stringify(Object.fromEntries(audio), null, 0))
 const n = stages.map(s => `${s.title} ${s.lessons.length} 課`).join('、')
 const words = stages.flatMap(s => s.lessons.flatMap(l => l.words)), sents = stages.flatMap(s => s.lessons.flatMap(l => l.sents))
+if (process.argv.includes('--prices')) console.log(prices.flat().map(x => `${x.n} ${kana(x.j)}`).join('\n'))
 console.log(n, `\n單字 ${words.length}、句子 ${sents.length}、歌曲 ${songs.length}、童謠 ${folk.length}、語音 ${audio.size}`)
 if (process.argv.includes('--diff')) for (const w of [...words, ...sents, ...songs.flatMap(s => s.words)]) {
   const s = surface(w.j).replace(/ /g, ''), a = tkRead(s), b = norm(kana(w.j)); if (a !== b) console.log(s, '標音', b, '機器', a)

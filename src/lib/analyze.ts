@@ -1,5 +1,5 @@
 import { align, hasKanji, reading, surface, toHira } from './kana'
-import { wordIndex } from './course'
+import { ver, wordIndex } from './course'
 
 export type Tok = { surface_form: string; pos: string; pos_detail_1: string; conjugated_form: string; basic_form: string; reading?: string }
 /** 歌詞裡的一個詞:ruby 是標好唸法的寫法,base 是字典形 */
@@ -27,7 +27,7 @@ let loading: Promise<void> | null = null
 export function loadAnalyzer(): Promise<void> {
   if (tokenizer) return Promise.resolve()
   return (loading ??= (async () => {
-    const [{ default: Loader }, { default: Tokenizer }, res] = await Promise.all([import('kuromoji/src/loader/DictionaryLoader.js'), import('kuromoji/src/Tokenizer.js'), fetch('./data/zhdict.json')])
+    const [{ default: Loader }, { default: Tokenizer }, res] = await Promise.all([import('kuromoji/src/loader/DictionaryLoader.js'), import('kuromoji/src/Tokenizer.js'), fetch(`./data/zhdict.json?v=${ver}`)])
     if (!res.ok) throw new Error('字典下載失敗')
     dict = await res.json()
     const loader = new Loader('dict')

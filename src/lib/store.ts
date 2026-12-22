@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import type { Lesson } from './course'
 
-export type Card = { b: number; d: number; z?: string; a?: string }
-export type MySong = { id: string; title: string; artist: string; text: string; fix: Record<string, string> }
+export type Card = { b: number; d: number; z?: string; a?: string; m?: number }
+export type MySong = { id: string; title: string; artist: string; text: string; fix: Record<string, string>; yt?: string; t?: (number | null)[] }
 export type State = {
   v: 1
   done: Record<string, number>
@@ -11,17 +11,18 @@ export type State = {
   exams: Record<number, number>
   at: { id: string; step: number } | null
   songs: MySong[]
+  trip: { fav: string[]; allergy: string[]; hotel: string; sos: string; med: string }
   set: { size: number; romaji: boolean; slow: boolean; rest: number }
 }
 const KEY = 'mama-nihongo'
-const fresh = (): State => ({ v: 1, done: {}, cards: {}, mins: {}, exams: {}, at: null, songs: [], set: { size: 1, romaji: true, slow: false, rest: 30 } })
+const fresh = (): State => ({ v: 1, done: {}, cards: {}, mins: {}, exams: {}, at: null, songs: [], trip: { fav: [], allergy: [], hotel: '', sos: '', med: '' }, set: { size: 1, romaji: true, slow: false, rest: 30 } })
 
 export function readState(text: string | null): State {
   if (!text) return fresh()
   const o = JSON.parse(text)
   if (!o || o.v !== 1 || typeof o.done !== 'object' || typeof o.cards !== 'object') throw new Error('不是學習紀錄')
   const f = fresh()
-  return { ...f, ...o, songs: Array.isArray(o.songs) ? o.songs : [], set: { ...f.set, ...o.set } }
+  return { ...f, ...o, songs: Array.isArray(o.songs) ? o.songs : [], trip: { ...f.trip, ...o.trip }, set: { ...f.set, ...o.set } }
 }
 let state: State
 try { state = readState(globalThis.localStorage?.getItem(KEY) ?? null) } catch { state = fresh() }
@@ -40,8 +41,16 @@ export const GAP = [0, 1, 2, 4, 7, 15, 30, 60, 120]
 /** 答對往後延,答錯明天再看 */
 export function grade(c: Card, ok: boolean, day: number): Card {
   const b = ok ? Math.min(c.b + 1, GAP.length - 1) : 1
-  return { ...c, b, d: day + GAP[b] }
+  return { ...miss(c, ok), b, d: day + GAP[b] }
 }
+/** m 是最近答錯的次數:答錯加一,答對減一,到 2 就算常錯 */
+export function miss(c: Card, ok: boolean): Card {
+  const { m = 0, ...rest } = c, n = ok ? Math.max(0, m - 1) : Math.min(m + 1, 5)
+  return n ? { ...rest, m: n } : rest
+}
+export const weakKeys = (s: State) => Object.keys(s.cards).filter(k => (s.cards[k].m ?? 0) >= 2).sort((a, b) => s.cards[b].m! - s.cards[a].m!)
+/** 額外練習只改「常錯」的次數,不動複習排程 */
+export const practice = (k: string, ok: boolean) => { if (state.cards[k]) put({ cards: { ...state.cards, [k]: miss(state.cards[k], ok) } }) }
 export const dueKeys = (s: State, day = today()) => Object.keys(s.cards).filter(k => s.cards[k].d <= day).sort((a, b) => s.cards[a].d - s.cards[b].d || s.cards[a].b - s.cards[b].b)
 
 export function addCards(keys: { k: string; z?: string; a?: string }[]) {
@@ -49,8 +58,9 @@ export function addCards(keys: { k: string; z?: string; a?: string }[]) {
   for (const { k, z, a } of keys) cards[k] ??= { b: 1, d: today() + 1, ...(z ? { z } : {}), ...(a ? { a } : {}) }
   put({ cards })
 }
-export function finishLesson(l: Lesson) {
+export function finishLesson(l: Lesson, wrong: string[] = []) {
   addCards([...(l.kana ?? []).map(k => ({ k: 'k:' + k })), ...l.words.map(w => ({ k: 'w:' + w.j, ...(l.id[0] === 'v' ? { z: w.z, a: w.a } : {}) }))])
+  wrong.forEach(k => practice(k, false))
   put({ done: { ...state.done, [l.id]: state.done[l.id] ?? today() }, at: null })
 }
 export const answer = (k: string, ok: boolean) => state.cards[k] && put({ cards: { ...state.cards, [k]: grade(state.cards[k], ok, today()) } })

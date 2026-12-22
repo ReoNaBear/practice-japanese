@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { lessonById, lessons, loadVocab, PHASES, phaseLessons, phaseStages, strokes, vocab, wordIndex, type Item, type Lesson, type Line, type Phase } from '../lib/course'
 import { answer, dueKeys, finishLesson, get, put, today, useStore } from '../lib/store'
 import { ORIGIN, romaji, surface, toHira } from '../lib/kana'
@@ -28,6 +28,7 @@ export function Home() {
     </div>
     {due > 0 && next && <button className="item" onClick={() => go('lesson/' + next.id)}><span className="grow"><b>下一課：{next.title}</b><br /><span className="muted small">複習完再來上</span></span><span aria-hidden>›</span></button>}
     {set && <button className="item" onClick={() => go('lesson/' + set.id)}><span className="grow"><b>新單字：{set.title}</b><br /><span className="muted small">N{ph.level} 主題單字，{set.n} 個字</span></span><span aria-hidden>›</span></button>}
+    <button className="item" onClick={() => go('more')}><span className="grow"><b>多練一點</b><br /><span className="muted small">聽力、常錯的字、聽價錢、認招牌</span></span><span aria-hidden>›</span></button>
     <button className="item" onClick={() => go('songs')}><span className="grow"><b>聽歌學日文</b><br /><span className="muted small">歌王的歌、恰克與飛鳥、日本經典</span></span><span aria-hidden>›</span></button>
     <div className="card">
       <h2>第 {ph.n} 階段：{ph.name}</h2><p className="muted">{ph.goal}</p><Bar v={count / all.length} />
@@ -79,6 +80,7 @@ function LessonRun({ l }: { l: Lesson }) {
   const [i, setI] = useState(() => { const a = get().at; return a?.id === id ? Math.min(a.step, steps.length - 1) : 0 })
   const [score, setScore] = useState<[number, number] | null>(null)
   const qs = useMemo(() => lessonQs(l), [l])
+  const wrong = useRef<string[]>([])
   const st = steps[i]
   const move = (n: number) => { setI(n); put({ at: { id, step: n } }); scrollTo(0, 0); const x = steps[n]; if (x.k === 'word' || x.k === 'sent') playItem(x.w); if (x.k === 'kana') playKana(x.ch) }
   if (score) { const nx = nextLesson(get().done); return <main><div className="card center"><div style={{ fontSize: '3.5rem' }} aria-hidden>🌸</div><h1>「{l.title}」學完了</h1><p>{score[1]} 題裡第一次就答對 {score[0]} 題。這些字明天開始會排進複習，不用急著背。</p><button className="btn main" onClick={() => go('')}>回首頁</button>{nx && l.id[0] !== 'v' && <button className="btn plain" onClick={() => go('lesson/' + nx.id)}>再學一課：{nx.title}</button>}</div></main> }
@@ -91,7 +93,7 @@ function LessonRun({ l }: { l: Lesson }) {
     {st.k === 'write' && <><h2>寫寫看「<span lang="ja">{st.ch}</span>」</h2><WritePad ch={st.ch} onDone={() => move(i + 1)} /></>}
     {st.k === 'group' && <div className="card"><h2>點點看，聽聲音</h2><div className="grid three">{st.chs.map(c => <button key={c} className="cell" style={{ minHeight: '6rem', fontSize: '2.2rem' }} onClick={() => playKana(c)}><span lang="ja">{c}</span><small>{romaji(c)}</small></button>)}</div></div>}
     {(st.k === 'word' || st.k === 'sent') && <div className="card center"><p className="muted">{st.k === 'word' ? '單字' : '一句話'}，跟著唸唸看</p><Jp s={st.w.j} cls={st.k === 'word' ? 'jp big' : 'jp'} /><Roma s={st.w.j} sent={st.k === 'sent'} />{st.k === 'word' && <Pitch w={st.w} />}<h2 style={{ fontSize: '1.35rem' }}>{st.w.z}</h2><Listen w={st.w} /><Record key={i} w={st.w} /></div>}
-    {st.k === 'quiz' ? <Quiz qs={qs} onAnswer={() => {}} onDone={r => { finishLesson(l); setScore([r, qs.length]) }} />
+    {st.k === 'quiz' ? <Quiz qs={qs} onAnswer={(k, ok) => { if (!ok) wrong.current.push(k) }} onDone={r => { finishLesson(l, wrong.current); setScore([r, qs.length]) }} />
       : <>{st.k !== 'write' && <button className="btn main" onClick={() => move(i + 1)}>{steps[i + 1].k === 'quiz' ? '來小試身手' : '下一步'}</button>}{i > 0 && <button className="btn plain" onClick={() => move(i - 1)}>上一步</button>}</>}
   </main>
 }

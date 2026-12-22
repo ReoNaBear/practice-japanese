@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { chime, isPlaying, stop } from '../lib/audio'
+import { chime, isPlaying, stopAll } from '../lib/audio'
 import { get, put, today, useStore } from '../lib/store'
 import { BREAK, IDLE, tick, type Timer } from '../lib/rest'
 
@@ -26,7 +26,7 @@ export function Rest() {
       const n = tick(t.current, now, document.visibilityState === 'visible' && (now - touch.current < IDLE * 1000 || isPlaying()))
       save(n)
       if (n.sec > before) { const d = today(), m = get().mins; if (Math.floor(n.sec / 60) > Math.floor(before / 60)) put({ mins: { ...m, [d]: (m[d] ?? 0) + 1 } }) }
-      if (n.sec >= rest * 60) { stop(); chime(); setLeft(BREAK); setUntil(now + BREAK * 1000) }
+      if (n.sec >= rest * 60) { stopAll(); chime(); setLeft(BREAK); setUntil(now + BREAK * 1000) }
     }, 1000)
     return () => clearInterval(id)
   }, [until, rest])

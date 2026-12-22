@@ -1,17 +1,36 @@
 import { get } from './store'
 let el: HTMLAudioElement | null = null
-export const isPlaying = () => (!!el && !el.paused) || !!globalThis.speechSynthesis?.speaking
+/** 每次播放換一個號碼;舊的播放結束時就不會誤觸下一句 */
+let turn = 0
+let busy = false
+const stoppers = new Set<() => void>()
+/** 影片播放中也算在學習,休息時一起停下來 */
+export const setBusy = (b: boolean) => { busy = b }
+export const onStopAll = (f: () => void) => { stoppers.add(f); return () => { stoppers.delete(f) } }
+export const isPlaying = () => busy || (!!el && !el.paused) || !!globalThis.speechSynthesis?.speaking
 
-export function stop() { el?.pause(); globalThis.speechSynthesis?.cancel() }
+export function stop() { turn++; el?.pause(); globalThis.speechSynthesis?.cancel() }
+export function stopAll() { stop(); stoppers.forEach(f => f()) }
+
+export const audioUrl = (id: string) => new URL(`./audio/${id}.mp3`, document.baseURI).href
+/** 播放是分段抓檔,不會自動留在手機;另外存一份完整的,之後沒網路也能聽 */
+async function keep(id: string) {
+  try {
+    const c = await caches.open('mama-audio'), u = audioUrl(id)
+    if (await c.match(u)) return
+    const r = await fetch(u)
+    if (r.status === 200) await c.put(u, r)
+  } catch { /* 存不了就算了,不影響播放 */ }
+}
 /** 播放預先錄好的語音;沒有檔案或離線時改用裝置內建的日文語音 */
-export function play(id: string | undefined, fallback: string, slow = get().set.slow) {
+export function play(id: string | undefined, fallback: string, slow = get().set.slow, done?: () => void) {
   stop()
-  if (!id) return say(fallback, slow)
-  el = new Audio(`./audio/${id}.mp3`)
-  el.preservesPitch = true
-  el.playbackRate = slow ? 0.72 : 1
-  const mine = el
-  el.play().catch(e => { if (mine === el && e.name !== 'AbortError' && e.name !== 'NotAllowedError') say(fallback, slow) })
+  if (!id) return say(fallback, slow, done)
+  const mine = turn, a = (el = new Audio(audioUrl(id)))
+  a.preservesPitch = true
+  a.playbackRate = slow ? 0.72 : 1
+  a.onended = () => { if (mine === turn) done?.() }
+  a.play().then(() => keep(id), e => { if (mine === turn && e.name !== 'AbortError' && e.name !== 'NotAllowedError') say(fallback, slow, done) })
 }
 /** 一句接一句播放,回傳停止的函式 */
 export function playAll(xs: { a: string; text: string }[], at: (i: number) => void): () => void {
@@ -19,22 +38,21 @@ export function playAll(xs: { a: string; text: string }[], at: (i: number) => vo
   const step = (i: number) => {
     if (dead) return
     if (i >= xs.length) return at(-1)
-    at(i); play(xs[i].a, xs[i].text)
-    const mine = el
-    if (mine) mine.onended = () => setTimeout(() => step(i + 1), 450)
+    at(i); play(xs[i].a, xs[i].text, undefined, () => setTimeout(() => step(i + 1), 450))
   }
   step(0)
   return () => { dead = true; stop() }
 }
-export function hasJaVoice() { return !!globalThis.speechSynthesis?.getVoices().some(v => v.lang.replace('_', '-').startsWith('ja')) }
-export function say(text: string, slow = get().set.slow) {
+const jaVoice = () => globalThis.speechSynthesis?.getVoices().find(v => v.lang.replace('_', '-').startsWith('ja'))
+export const hasJaVoice = () => !!jaVoice()
+export function say(text: string, slow = get().set.slow, done?: () => void) {
   if (!globalThis.speechSynthesis) return
   stop()
-  const u = new SpeechSynthesisUtterance(text)
+  const mine = turn, u = new SpeechSynthesisUtterance(text), v = jaVoice()
   u.lang = 'ja-JP'
-  const v = speechSynthesis.getVoices().find(v => v.lang.replace('_', '-').startsWith('ja'))
   if (v) u.voice = v
   u.rate = slow ? 0.6 : 0.85
+  u.onend = () => { if (mine === turn) done?.() }
   speechSynthesis.speak(u)
 }
 /** 休息提醒:兩聲很輕的鈴聲 */

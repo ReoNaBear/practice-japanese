@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { kanaAudio, lessons, type Item } from '../lib/course'
+import { kanaAudio, lessons, type Item, type Sign } from '../lib/course'
 import { play } from '../lib/audio'
-import { hasKanji, reading, romaji, toHira } from '../lib/kana'
+import { hasKanji, reading, romaji, surface, toHira } from '../lib/kana'
 import { WritePad } from './WritePad'
 import { Bar, Jp, playItem, Roma } from './bits'
 
-export type Q = { key: string; type: 'hear' | 'mean' | 'say' | 'kana' | 'order' | 'write'; item?: Item; ch?: string; pool: string[] }
+export type Q = { key: string; type: 'hear' | 'mean' | 'say' | 'kana' | 'order' | 'write' | 'sign'; item?: Item; ch?: string; pool: string[] }
 export const shuffle = <T,>(a: T[]): T[] => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]] } return b }
 export const playKana = (k: string, slow?: boolean) => play(kanaAudio[toHira(k)], k, slow)
 
@@ -17,7 +17,7 @@ function pick(ans: string, pool: string[], same: (x: string) => string): string[
 }
 /** 意思有重疊的不能當錯誤選項,例如「好像…」和「好像、聽說…」 */
 const bits = (z: string) => z.replace(/（.*?）|…+/g, '').split(/[、；，]/).map(x => x.trim()).filter(Boolean)
-const overlap = (a: string, b: string) => bits(a).some(x => bits(b).some(y => x === y || (x.length > 1 && y.includes(x)) || (y.length > 1 && x.includes(y))))
+export const overlap = (a: string, b: string) => bits(a).some(x => bits(b).some(y => x === y || (x.length > 1 && y.includes(x)) || (y.length > 1 && x.includes(y))))
 export function wordQ(w: Item, near: Item[], i: number): Q {
   const all = lessons.flatMap(l => l.words)
   const pool = [...near, ...shuffle(all).slice(0, 12)].filter(x => reading(x.j) !== reading(w.j) && !overlap(x.z, w.z))
@@ -27,6 +27,11 @@ export function wordQ(w: Item, near: Item[], i: number): Q {
 export const kanaQ = (k: string, near: string[]): Q => ({ key: 'k:' + k, type: 'kana', ch: k, pool: near })
 export const writeQ = (k: string, near: string[]): Q => ({ key: 'k:' + k, type: 'write', ch: k, pool: near })
 export const orderQ = (s: Item): Q => ({ key: 's:' + s.j, type: 'order', item: s, pool: [] })
+
+/** 畫出來的招牌:考試時不標唸法,和真的一樣 */
+export function SignBoard({ s }: { s: Sign }) {
+  return <div className={'board ' + s.kind} lang="ja"><b>{surface(s.j)}</b>{s.sub && <span>{s.sub}</span>}</div>
+}
 
 /** 一題一題來;答錯的放到最後再試一次,第一次作答才算進複習成績 */
 export function Quiz({ qs, onAnswer, onDone }: { qs: Q[]; onAnswer?: (key: string, ok: boolean) => void; onDone: (right: number) => void }) {
@@ -59,8 +64,9 @@ export function Quiz({ qs, onAnswer, onDone }: { qs: Q[]; onAnswer?: (key: strin
   return (
     <div className="card" data-quiz={q.type} data-answer={ans}>
       <Bar v={i / list.length} />
-      <p className="muted">{{ kana: '聽聲音，選出是哪一個字', hear: '聽聲音，選出意思', mean: '這是什麼意思？', say: '日文怎麼說？', order: '照順序點，排成一句日文', write: '聽聲音，把字寫出來' }[q.type]}</p>
+      <p className="muted">{{ kana: '聽聲音，選出是哪一個字', hear: '聽聲音，選出意思', mean: '這是什麼意思？', say: '日文怎麼說？', order: '照順序點，排成一句日文', write: '聽聲音，把字寫出來', sign: '這個牌子是什麼意思？' }[q.type]}</p>
       <div className="center card" style={{ border: 0, padding: '.4rem' }}>
+        {q.type === 'sign' && <><SignBoard s={w as Sign} />{got && <><Jp s={w!.j} cls="jp mid" />{(w as Sign).more && <p className="muted">{(w as Sign).more}</p>}</>}</>}
         {q.type === 'mean' && <><Jp s={w!.j} cls="jp big" /><Roma s={w!.j} /></>}
         {(q.type === 'say' || q.type === 'order') && <h2 style={{ fontSize: '1.5rem' }}>{w!.z}</h2>}
         {q.type === 'hear' && got && <Jp s={w!.j} cls="jp big" />}

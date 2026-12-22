@@ -2,11 +2,14 @@ import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { align, reading, romaji, surface } from './lib/kana'
-import { grade, GAP, readState, today } from './lib/store'
+import { grade, GAP, miss, readState, today, weakKeys, type Card } from './lib/store'
+import { lineAt, videoId } from './lib/youtube'
+import { priceQs } from './pages/More'
+import { allergyLine } from './pages/Trip'
 import { tick } from './lib/rest'
 import { checkFree, checkStroke, type P } from './lib/strokes'
 import { analyzeLine, useTokenizer } from './lib/analyze'
-import { type Lesson, kanaAudio, lessons, songs, folk, stages, strokes } from './lib/course'
+import { type Lesson, allergens, prices, signs, phrases, kanaAudio, lessons, songs, folk, stages, strokes } from './lib/course'
 
 describe('假名', () => {
   it('羅馬拼音', () => {
@@ -39,7 +42,7 @@ describe('課程內容', () => {
     for (const l of lessons) { expect(l.tip.length).toBeGreaterThan(8); expect(l.words.length + (l.talk?.length ?? 0)).toBeGreaterThan(1) }
   })
   it('每個漢字都有標唸法、每段語音都存在', () => {
-    for (const w of [...lessons.flatMap(l => [...l.words, ...l.sents]), ...songs.flatMap(s => s.words), ...folk.flatMap(f => f.lines), ...lessons.flatMap(l => l.talk ?? []), ...sets.flatMap(s => s.words)]) {
+    for (const w of [...lessons.flatMap(l => [...l.words, ...l.sents]), ...songs.flatMap(s => s.words), ...folk.flatMap(f => f.lines), ...lessons.flatMap(l => l.talk ?? []), ...sets.flatMap(s => s.words), ...signs, ...allergens, ...prices.flat(), ...Object.values(phrases)]) {
       expect(reading(w.j), w.j).not.toMatch(/[一-龯\[\]]/)
       expect(fs.existsSync(`public/audio/${w.a}.mp3`), w.j).toBe(true)
     }
@@ -54,7 +57,7 @@ describe('課程內容', () => {
 describe('複習與休息', () => {
   it('答對延後、答錯隔天再來', () => {
     expect(grade({ b: 1, d: 10 }, true, 10)).toEqual({ b: 2, d: 12 })
-    expect(grade({ b: 6, d: 10 }, false, 10)).toEqual({ b: 1, d: 11 })
+    expect(grade({ b: 6, d: 10 }, false, 10)).toEqual({ b: 1, d: 11, m: 1 })
     expect(grade({ b: 8, d: 0 }, true, 0).d).toBe(GAP[8])
   })
   it('換日以當地時間為準', () => { expect(today(new Date(2026, 0, 2, 0, 1)) - today(new Date(2026, 0, 1, 23, 59))).toBe(1) })
@@ -66,6 +69,29 @@ describe('複習與休息', () => {
     expect(tick(t, 1800_000 + 299_000, false).sec).toBeCloseTo(1800)
     expect(tick(t, 1800_000 + 300_000, true).sec).toBe(0)
   })
+})
+describe('常錯的字', () => {
+  it('答錯兩次算常錯,答對會慢慢退出', () => {
+    let c: Card = { b: 3, d: 1 }
+    c = grade(c, false, 5); c = grade(c, false, 6)
+    const s = { ...readState(null), cards: { 'w:x': c, 'w:y': { b: 1, d: 1, m: 1 } } }
+    expect(weakKeys(s)).toEqual(['w:x'])
+    expect(miss(miss(c, true), true)).toEqual({ b: 1, d: 7 })
+  })
+  it('舊的紀錄打開後會補上新欄位', () => { expect(readState('{"v":1,"done":{},"cards":{}}').trip.fav).toEqual([]) })
+})
+describe('旅行和跟唱', () => {
+  it('價錢選項各不相同,答案在題目裡', () => { for (const l of [0, 1, 2]) for (const q of priceQs(l)) { expect(q.pool).not.toContain(q.item!.z); expect(new Set(q.pool).size).toBe(5) } })
+  it('過敏句子', () => {
+    const j = allergens.slice(0, 3).map(a => a.j)
+    expect(surface(allergyLine(j.slice(0, 2)).j)).toBe('私は卵と牛乳のアレルギーがあります。これに入っていますか。')
+    expect(surface(allergyLine(j).j)).toContain('卵、牛乳、小麦の')
+  })
+  it('YouTube 連結', () => {
+    for (const u of ['https://youtu.be/M7lc1UVf-VE?si=abc', 'https://www.youtube.com/watch?app=desktop&v=M7lc1UVf-VE&t=3', 'https://m.youtube.com/shorts/M7lc1UVf-VE', 'https://music.youtube.com/watch?v=M7lc1UVf-VE']) expect(videoId(u)).toBe('M7lc1UVf-VE')
+    expect(videoId('https://example.com/watch')).toBe(null)
+  })
+  it('依時間找到現在這句', () => { expect(lineAt([1, 5, null, 9], 0)).toBe(-1); expect(lineAt([1, 5, null, 9], 6)).toBe(1); expect(lineAt([1, 5, null, 9], 20)).toBe(3) })
 })
 describe('手寫判斷', () => {
   const h: P[] = [[20, 50], [90, 50]], v: P[] = [[55, 10], [55, 95]]
