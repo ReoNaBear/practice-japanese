@@ -11,7 +11,10 @@ const env = { ...process.env, APK: '1', MAMA_KEY: key, MAMA_CODE: code, MAMA_NAM
 const run = (c, cwd = '.') => execSync(c, { cwd, env, stdio: 'inherit' })
 // 裝過的手機,紀錄是跟著這個網址存的;改了就會讀不到舊紀錄
 if (JSON.parse(fs.readFileSync('capacitor.config.json', 'utf8')).server?.hostname !== 'reonabear.github.io') throw new Error('App 的內部網址不可以改,不然大家的學習紀錄會不見')
-run('npx tsc --noEmit'); run('npx vite build'); run('npx cap sync android')
+run('npx tsc --noEmit'); run('npx vite build')
+// 給家人的歌只在自己的電腦有,不進 GitHub;雲端打包的版本沒有這個檔案
+if (fs.existsSync('歌詞/給媽媽的歌.json') && !process.env.MAMA_TEST) { fs.copyFileSync('歌詞/給媽媽的歌.json', 'dist-app/family-songs.json'); console.log('附上給家人的歌。這個 APK 只給家人,不要公開分享') }
+run('npx cap sync android')
 // 只有測試用的版本才打開,讓測試程式能連進去看;給家人的版本不會開
 if (process.env.MAMA_TEST) {
   const f = 'android/app/src/main/assets/capacitor.config.json', c = JSON.parse(fs.readFileSync(f, 'utf8'))

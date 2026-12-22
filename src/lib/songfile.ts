@@ -23,6 +23,7 @@ export function readSongs(name: string, text: string): MySong[] {
     ...(guide(x.guide) ? { guide: guide(x.guide) } : {}),
     ...(Array.isArray(x.t) ? { t: x.t.map(n => (typeof n === 'number' ? n : null)) } : {}),
     ...(x.own === true ? { own: true } : {}),
+    ...(str(x.show) ? { show: str(x.show) } : {}),
   }))
   if (!xs.length) throw new Error('裡面沒有歌')
   return xs
@@ -32,7 +33,7 @@ export function mergeSongs(old: MySong[], add: MySong[]): { songs: MySong[]; add
   const songs = [...old]
   let added = 0, updated = 0
   add.forEach((n, k) => {
-    const i = songs.findIndex(o => (n.id && o.id === n.id) || (o.title === n.title && o.artist === n.artist))
+    const i = songs.findIndex(o => (n.id && o.id === n.id) || (o.title === n.title && o.artist === n.artist && o.show === n.show))
     if (i < 0) { songs.push({ ...n, id: n.id || newId(k) }); added++; return }
     const o = songs[i]
     // 歌詞換了,舊的對時間就對不上,不留
@@ -51,3 +52,15 @@ export async function addSongFiles(files: File[]): Promise<string> {
   return [a && `加了 ${a} 首歌。`, u && `更新了 ${u} 首歌。`, a + u && '學習紀錄沒有動。', bad.length && `這些檔案讀不出歌詞：${bad.join('、')}`].filter(Boolean).join('')
 }
 export const songFile = () => JSON.stringify({ v: 1, kind: 'songs', songs: get().songs })
+
+/** 給家人的 APK 會附一份歌曲檔。內容有更新才加進去,學習紀錄和自己調過的時間都不動 */
+export async function addPackedSongs(url = './family-songs.json') {
+  const r = await fetch(url).catch(() => null), text = r?.ok ? await r.text() : ''
+  if (!text.startsWith('{')) return // 沒有附歌曲檔
+  let h = 0
+  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) | 0
+  if (localStorage.getItem('mama-songs') === String(h)) return
+  put({ songs: mergeSongs(get().songs, readSongs('family-songs.json', text)).songs })
+  // 真的存好了才記下來,空間不足時下次會再試
+  if ((localStorage.getItem('mama-nihongo') ?? '').includes('"show-')) localStorage.setItem('mama-songs', String(h))
+}

@@ -3,9 +3,10 @@ import type { Lesson } from './course'
 
 export type Card = { b: number; d: number; z?: string; a?: string; m?: number }
 /** MySong 的 own:影片或時間是自己調過的,更新歌曲檔時不要蓋掉 */
+/** MySong 的 show:節目名稱。有填就是節目上唱的版本,放在另一個清單 */
 /** 家人幫忙寫的解說:整首大意、各段大意、重點 */
 export type Guide = { about: string; parts: string[]; points: [string, string][] }
-export type MySong = { id: string; title: string; artist: string; text: string; fix: Record<string, string>; yt?: string; t?: (number | null)[]; own?: boolean; guide?: Guide }
+export type MySong = { id: string; title: string; artist: string; text: string; fix: Record<string, string>; yt?: string; t?: (number | null)[]; own?: boolean; guide?: Guide; show?: string }
 export type State = {
   v: 1
   done: Record<string, number>

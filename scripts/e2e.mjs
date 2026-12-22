@@ -273,6 +273,17 @@ const flows = {
     }
     return ''
   },
+  async 節目版() {
+    const o = { id: 't1', title: '春の歌', artist: '本人', text: '春が来た\n花が咲く\n山に行く', fix: {} }, v = { ...o, id: 'show-1', artist: '参加者', show: '測試節目', text: '花が咲く\n春が来た', yt: 'M7lc1UVf-VE', t: [1, 5], guide: { about: '春天的歌', parts: [], points: [['春[はる]', '春天']] } }
+    const p = await open('songs', `if(!localStorage.seeded){localStorage.seeded=1;localStorage['mama-nihongo']=${JSON.stringify(JSON.stringify({ v: 1, done: {}, cards: {}, set: {}, songs: [o, v] }))}}`)
+    let t = await text(p); assert(t.includes('我的歌（1）') && t.includes('節目版（1）'), '兩個清單沒有分開')
+    await click(p, '節目版'); assert((await text(p)).includes('測試節目'), '沒有節目名稱'); await noOverflow(p, '節目版'); await shot(p, 'show-list')
+    await click(p, '春の歌\n参加者'); await p.waitForSelector('.tok', { timeout: 40000 }); t = await text(p)
+    assert(t.includes('参加者') && t.includes('「測試節目」') && !t.includes('每一段的意思'), '節目版說明不對'); await noOverflow(p, '節目版歌詞'); await shot(p, 'show-song')
+    assert(await p.$$eval('.line .tok', e => e.map(x => x.textContent).join('').indexOf('花') < e.map(x => x.textContent).join('').indexOf('春')), '順序不是節目版的')
+    await click(p, '這首歌的其他版本'); await click(p, '本人'); await p.waitForFunction(() => location.hash === '#my/t1' && document.body.innerText.includes('節目版（1）'), { timeout: 5000, polling: 100 })
+    return ''
+  },
   async 全部下載後斷網() {
     const p = await open('set'); await p.evaluate(async () => { await navigator.serviceWorker.ready }); await wait(500); await p.reload(); await p.waitForSelector('main')
     await click(p, '開始下載')

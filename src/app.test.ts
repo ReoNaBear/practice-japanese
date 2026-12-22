@@ -1,9 +1,9 @@
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { align, kanaRoma, reading, romaji, surface } from './lib/kana'
-import { grade, GAP, miss, readState, today, weakKeys, type Card } from './lib/store'
-import { mergeSongs, readSongs } from './lib/songfile'
+import { get, grade, GAP, miss, put, readState, today, weakKeys, type Card } from './lib/store'
+import { addPackedSongs, mergeSongs, readSongs } from './lib/songfile'
 import { songGuide } from './lib/songguide'
 import { lineAt, videoId } from './lib/youtube'
 import { priceQs } from './pages/More'
@@ -112,6 +112,24 @@ describe('傳歌給家人', () => {
     expect(mergeSongs([o], [n]).songs[0]).toMatchObject({ yt: 'aaaaaaaaaaa', t: [5], own: true })
     expect(mergeSongs([{ ...o, own: undefined }], [n]).songs[0]).toMatchObject({ yt: 'bbbbbbbbbbb', t: [1] })
     expect(mergeSongs([o], [{ ...n, own: true }]).songs[0].t).toEqual([1])
+  })
+  it('節目版和原本的歌分開,不會互相蓋掉', () => {
+    const o = { id: 'a', title: '歌', artist: '歌手', text: '春が来た', fix: {} }, v = { ...o, id: 'show-x', show: '節目', text: '花が咲く' }
+    const r = mergeSongs([o], readSongs('x.json', JSON.stringify({ songs: [v, { ...o, id: 'b', title: '歌二', show: 3 }] })))
+    expect(r).toMatchObject({ added: 2, updated: 0 }); expect(r.songs[0]).toEqual(o); expect(r.songs[1].show).toBe('節目'); expect(r.songs[2].show).toBeUndefined()
+    expect(mergeSongs(r.songs, [v])).toMatchObject({ added: 0, updated: 1 })
+  })
+  it('APK 附的歌只在有更新時加進去,自己刪掉的不會一直跑回來', async () => {
+    const keep = get().songs, ls = new Map<string, string>()
+    let body = JSON.stringify({ songs: [{ id: 'show-a', title: '附的歌', artist: '', text: '春が来た', fix: {}, show: '節目' }] })
+    vi.stubGlobal('localStorage', { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => { ls.set(k, v) } })
+    vi.stubGlobal('fetch', async () => new Response(body))
+    try {
+      put({ songs: [] }); await addPackedSongs(); expect(get().songs.map(s => s.title)).toEqual(['附的歌'])
+      put({ songs: [] }); await addPackedSongs(); expect(get().songs).toEqual([])
+      body = body.replace('春が来た', '花が咲く'); await addPackedSongs(); expect(get().songs[0].text).toBe('花が咲く')
+      body = '<!doctype html>'; await addPackedSongs(); expect(get().songs).toHaveLength(1)
+    } finally { vi.unstubAllGlobals(); put({ songs: keep }) }
   })
   it('解說會一起讀進來,格式不對的就略過', () => {
     const g = { about: '春天的歌', parts: ['第一段', 3], points: [['春[はる]', '春天'], ['x']] }

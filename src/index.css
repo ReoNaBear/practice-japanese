@@ -9,7 +9,7 @@ html[data-size='0'] { font-size: 18px } html[data-size='1'] { font-size: 21px } 
 * { box-sizing: border-box }
 body { margin: 0; background: var(--bg); color: var(--fg); font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif; line-height: 1.7; -webkit-text-size-adjust: 100% }
 [lang='ja'] { font-family: 'Hiragino Sans', 'Noto Sans JP', 'Noto Sans CJK JP', 'Yu Gothic UI', Meiryo, sans-serif; color: var(--strong) }
-h1, h2, h3, p { margin: 0 } h1 { font-size: 1.45rem; color: var(--strong); line-height: 1.4 } h2 { font-size: 1.15rem; color: var(--strong) }
+h1, h2, h3, p { margin: 0 } h1 { font-size: 1.45rem; color: var(--strong); line-height: 1.4 } h2 { font-size: 1.15rem; color: var(--strong) } h3 { font-size: 1.05rem; color: var(--strong); margin: .9rem 0 .4rem }
 button, .btn { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; touch-action: manipulation }
 button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px }
 input, textarea { font: inherit; width: 100%; padding: .6rem .8rem; border: 2px solid var(--line); border-radius: 14px; background: var(--card); color: var(--strong) }

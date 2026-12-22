@@ -21,7 +21,7 @@ function List({ items }: { items: Item[] }) {
 }
 function SongGuide({ guide }: { guide: Guide }) {
   return <div className="card"><h2>這首歌在唱什麼</h2><p>{guide.about}</p>
-    <details><summary>每一段的意思</summary><ol className="parts">{guide.parts.map((p, i) => <li key={i}>{p}</li>)}</ol></details>
+    {guide.parts.length > 0 && <details><summary>每一段的意思</summary><ol className="parts">{guide.parts.map((p, i) => <li key={i}>{p}</li>)}</ol></details>}
     <details><summary>先認識這幾個說法</summary>{guide.points.map(([j, z], i) => <button key={i} className="line hear" onClick={() => say(reading(j).replace(/〜/g, ''))}><Jp s={j} cls="jp mid" /><div>{z.split(/(\S*\[\S+?\]\S*)/).map((t, k) => (t.includes('[') ? <Jp key={k} s={t} /> : t))}</div></button>)}</details></div>
 }
 const GROUPS: [string, string][] = [['show', '現役歌王、日韓歌王戰唱過的歌'], ['chage', '恰克與飛鳥'], ['classic', '日本經典']]
@@ -35,11 +35,15 @@ function SongFiles() {
     {msg && <p className="note" role="status">{msg}</p>}
     <p className="muted small">也可以用文字檔加歌：檔名寫成「歌名-歌手.txt」，裡面放日文歌詞，可以一次選很多個。</p></details>
 }
+function MyList({ xs }: { xs: MySong[] }) {
+  return <div className="opts">{xs.map(m => <button key={m.id} className="item nav" onClick={() => go('my/' + m.id)}><span className="grow"><b lang="ja">{m.title}</b><br /><span className="muted small" lang="ja">{m.artist}</span></span></button>)}</div>
+}
 export function Songs() {
-  const s = useStore()
+  const s = useStore(), mine = s.songs.filter(m => !m.show), shows = s.songs.filter(m => m.show)
   return <main><Head title="聽歌學日文" />
     <div className="card"><h2>放進自己喜歡的歌</h2><p>把歌詞貼上來，app 會幫每個漢字標唸法，點一下就有中文意思。</p><button className="btn main" onClick={() => go('import')}>貼上歌詞</button></div>
-    {s.songs.length > 0 && <details className="card" open><summary>我的歌（{s.songs.length}）</summary><div className="opts">{s.songs.map(m => <button key={m.id} className="item nav" onClick={() => go('my/' + m.id)}><span className="grow"><b lang="ja">{m.title}</b><br /><span className="muted small" lang="ja">{m.artist}</span></span></button>)}</div></details>}
+    {mine.length > 0 && <details className="card" open><summary>我的歌（{mine.length}）</summary><MyList xs={mine} /></details>}
+    {shows.length > 0 && <details className="card"><summary>節目版（{shows.length}）</summary><p className="muted">比賽和節目上唱的版本，歌詞照影片裡唱的段落排好了，可以跟著影片唱。</p>{[...new Set(shows.map(m => m.show!))].map(t => <div key={t}><h3 lang="ja">{t}</h3><MyList xs={shows.filter(m => m.show === t)} /></div>)}</details>}
     <SongFiles />
     <details className="card" open={!s.songs.length}><summary>完整歌詞：日本童謠和老歌（{folk.length}）</summary><p className="muted">旋律慢、句子短，最適合第一次開口唱。</p><div className="opts">{folk.map(f => <button key={f.id} className="item nav" onClick={() => go('folk/' + f.id)}><span className="grow"><b lang="ja">{f.title}</b><br /><span className="muted small" lang="ja">{f.read}</span></span></button>)}</div></details>
     {GROUPS.map(([g, t]) => { const xs = songs.filter(x => x.group === g); return <details key={g} className="card"><summary>{t}（{xs.length}）</summary><div className="opts">{xs.map(x => { const n = x.words.filter(w => 'w:' + w.j in s.cards).length; return <button key={x.id} className="item nav" onClick={() => go('song/' + x.id)}><span className="grow"><b lang="ja">{x.title}</b><br /><span className="muted small" lang="ja">{x.artist}</span></span><span className="muted small">{n}/{x.words.length} 字</span></button> })}</div></details> })}
@@ -49,7 +53,7 @@ export function Songs() {
 export function SongPack({ id }: { id: string }) {
   const s = useStore(), x = songs.find(y => y.id === id) as Song | undefined
   if (!x) return <main><Head title="找不到這首歌" back={() => go('songs')} /></main>
-  const fresh = x.words.filter(w => !('w:' + w.j in s.cards)), mine = s.songs.find(m => m.title === x.title && m.artist === x.artist), guide = songGuide(x.title, x.artist)
+  const fresh = x.words.filter(w => !('w:' + w.j in s.cards)), mine = s.songs.find(m => !m.show && m.title === x.title && m.artist === x.artist), guide = songGuide(x.title, x.artist)
   return <main><Head title="歌曲預習" back={() => go('songs')} />
     <div className="card"><h1 lang="ja">{x.title}</h1><p className="muted" lang="ja">{x.read}／{x.artist}</p><p>{x.note}</p><Links t={x.title} a={x.artist} /></div>
     {guide && <SongGuide guide={guide} />}
@@ -99,6 +103,7 @@ export function MySongPage({ id }: { id: string }) {
   const lines = useMemo(() => (st === 'ok' && m ? m.text.split(/\r?\n/).map(l => analyzeLine(l.trim(), m.fix)) : []), [st, m?.text, m?.fix])
   if (!m) return <main><Head title="找不到這首歌" back={() => go('songs')} /></main>
   const guide = m.guide ?? songGuide(m.title, m.artist)
+  const others = s.songs.filter(o => o.id !== id && o.title === m.title && (o.show || m.show))
   const uniq = [...new Map(lines.flat().filter(p => p.word).map(p => [p.card!, p])).values()]
   const known = uniq.filter(p => isKnown(p, s.cards)), fresh = uniq.filter(p => !isKnown(p, s.cards) && p.zh)
   const add = (ps: Piece[]) => addCards(ps.map(p => ({ k: 'w:' + p.card, z: p.zh })))
@@ -107,7 +112,8 @@ export function MySongPage({ id }: { id: string }) {
   const word = (ps: Piece[], k: number) => (s.set.lyRoma ? <KanaRoma s={ps[k].ruby} tail={ps[k].tail} next={ps[k + 1]?.ruby} /> : <Jp s={ps[k].ruby} />)
   const pickW = (p: Piece) => { setSel(p); setFix(''); say(spoken([p])) }
   return <main style={sel ? { paddingBottom: '22rem' } : undefined}><Head title={m.title} back={() => go('songs')} />
-    <Links t={m.title} a={m.artist} />
+    {m.show ? <p className="note">這是{m.artist}在<span lang="ja">「{m.show}」</span>唱的版本，歌詞和順序照影片整理，和原本的歌不太一樣。</p> : <Links t={m.title} a={m.artist} />}
+    {others.length > 0 && <details className="card"><summary>{m.show ? '這首歌的其他版本' : '節目版'}（{others.length}）</summary><div className="opts">{others.map(o => <button key={o.id} className="item nav" onClick={() => go('my/' + o.id)}><span className="grow"><b lang="ja">{o.artist}</b><br /><span className="muted small" lang="ja">{o.show ?? '原本的歌'}</span></span></button>)}</div></details>}
     {guide && <SongGuide guide={guide} />}
     {st === 'load' && <p className="note" role="status">正在準備字典，第一次會久一點，請稍等…</p>}
     {st === 'bad' && <div className="note warn" role="alert"><p>字典沒有下載成功，請確認網路後再試一次。</p><button className="btn" onClick={load}>再試一次</button></div>}

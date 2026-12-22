@@ -10,7 +10,8 @@ import { Course, Exam, Home, LessonPage, Review } from './pages/Learn'
 import { KanaPage, WritePage } from './pages/Kana'
 import { Notes, Trip } from './pages/Trip'
 import { Drill, More, Price } from './pages/More'
-import { backKey } from './lib/native'
+import { backKey, native } from './lib/native'
+import { addPackedSongs } from './lib/songfile'
 import { dropOldData } from './lib/offline'
 import { FolkPage, Import, MySongPage, SongPack, Songs } from './pages/Songs'
 import { Settings } from './pages/Settings'
@@ -28,5 +29,6 @@ function App() {
 { const c = get().cards, old = Object.keys(c).filter(k => k[0] === 'w' && !c[k].z && !wordIndex.has(k.slice(2))); if (old.length) put({ cards: Object.fromEntries(Object.entries(c).filter(([k]) => !old.includes(k))) }) }
 backKey()
 dropOldData().catch(() => {})
+if (native) addPackedSongs().catch(() => {})
 navigator.storage?.persist?.().catch(() => {})
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
