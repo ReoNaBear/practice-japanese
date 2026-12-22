@@ -7,7 +7,7 @@ import { native, saveFile, voice } from '../lib/native'
 import { addSongFiles, songFile } from '../lib/songfile'
 import { reading } from '../lib/kana'
 import { Sing } from '../ui/Sing'
-import { go, Head, Jp, playItem, Roma } from '../ui/bits'
+import { go, Head, Jp, KanaRoma, Lyric, playItem, Roma, RomaSwitch } from '../ui/bits'
 
 const web = (u: string, q: string) => u + encodeURIComponent(q)
 function Links({ t, a }: { t: string; a: string }) {
@@ -32,10 +32,10 @@ export function Songs() {
   const s = useStore()
   return <main><Head title="聽歌學日文" />
     <div className="card"><h2>放進自己喜歡的歌</h2><p>把歌詞貼上來，app 會幫每個漢字標唸法，點一下就有中文意思。</p><button className="btn main" onClick={() => go('import')}>貼上歌詞</button></div>
-    {s.songs.length > 0 && <details className="card" open><summary>我的歌（{s.songs.length}）</summary><div className="opts">{s.songs.map(m => <button key={m.id} className="item" onClick={() => go('my/' + m.id)}><span className="grow"><b lang="ja">{m.title}</b><br /><span className="muted small" lang="ja">{m.artist}</span></span><span aria-hidden>›</span></button>)}</div></details>}
+    {s.songs.length > 0 && <details className="card" open><summary>我的歌（{s.songs.length}）</summary><div className="opts">{s.songs.map(m => <button key={m.id} className="item nav" onClick={() => go('my/' + m.id)}><span className="grow"><b lang="ja">{m.title}</b><br /><span className="muted small" lang="ja">{m.artist}</span></span></button>)}</div></details>}
     <SongFiles />
-    <details className="card" open={!s.songs.length}><summary>完整歌詞：日本童謠和老歌（{folk.length}）</summary><p className="muted">旋律慢、句子短，最適合第一次開口唱。</p><div className="opts">{folk.map(f => <button key={f.id} className="item" onClick={() => go('folk/' + f.id)}><span className="grow"><b lang="ja">{f.title}</b><br /><span className="muted small" lang="ja">{f.read}</span></span><span aria-hidden>›</span></button>)}</div></details>
-    {GROUPS.map(([g, t]) => { const xs = songs.filter(x => x.group === g); return <details key={g} className="card"><summary>{t}（{xs.length}）</summary><div className="opts">{xs.map(x => { const n = x.words.filter(w => 'w:' + w.j in s.cards).length; return <button key={x.id} className="item" onClick={() => go('song/' + x.id)}><span className="grow"><b lang="ja">{x.title}</b><br /><span className="muted small" lang="ja">{x.artist}</span></span><span className="muted small">{n}/{x.words.length} 字</span></button> })}</div></details> })}
+    <details className="card" open={!s.songs.length}><summary>完整歌詞：日本童謠和老歌（{folk.length}）</summary><p className="muted">旋律慢、句子短，最適合第一次開口唱。</p><div className="opts">{folk.map(f => <button key={f.id} className="item nav" onClick={() => go('folk/' + f.id)}><span className="grow"><b lang="ja">{f.title}</b><br /><span className="muted small" lang="ja">{f.read}</span></span></button>)}</div></details>
+    {GROUPS.map(([g, t]) => { const xs = songs.filter(x => x.group === g); return <details key={g} className="card"><summary>{t}（{xs.length}）</summary><div className="opts">{xs.map(x => { const n = x.words.filter(w => 'w:' + w.j in s.cards).length; return <button key={x.id} className="item nav" onClick={() => go('song/' + x.id)}><span className="grow"><b lang="ja">{x.title}</b><br /><span className="muted small" lang="ja">{x.artist}</span></span><span className="muted small">{n}/{x.words.length} 字</span></button> })}</div></details> })}
   </main>
 }
 
@@ -52,7 +52,7 @@ export function SongPack({ id }: { id: string }) {
 }
 
 export function FolkPage({ id }: { id: string }) {
-  const f = folk.find(y => y.id === id)
+  const f = folk.find(y => y.id === id), s = useStore()
   const [zh, setZh] = useState(true)
   const [sing, setSing] = useState(false)
   if (!f) return <main><Head title="找不到這首歌" back={() => go('songs')} /></main>
@@ -60,7 +60,7 @@ export function FolkPage({ id }: { id: string }) {
   return <main><Head title={f.title} back={() => go('songs')} />
     <div className="card"><p lang="ja" className="muted">{f.read}</p><p>{f.note}</p><p className="muted small" lang="ja">{f.by}</p><div className="row"><a className="btn" target="_blank" rel="noreferrer" href={web('https://www.youtube.com/results?search_query=', `${f.title} 童謡 唱歌`)}>▶ 去 YouTube 聽</a><button className="btn plain" aria-pressed={zh} onClick={() => setZh(!zh)}>{zh ? '先遮住中文' : '顯示中文'}</button></div></div>
     <button className="btn main" onClick={() => setSing(true)}>跟著一句一句唱</button>
-    <div className="card"><p className="muted">點一行，聽慢慢的朗讀。</p>{f.lines.map((w, i) => <button key={i} className="line" style={{ textAlign: 'left', width: '100%' }} onClick={() => playItem(w)}><Jp s={w.j} cls="jp mid" /><br /><Roma s={w.j} sent />{zh && <div>{w.z}</div>}</button>)}</div>
+    <div className="card"><RomaSwitch /><p className="muted">點一行，聽慢慢的朗讀。</p>{f.lines.map((w, i) => <button key={i} className="line hear" onClick={() => playItem(w)}><Lyric s={w.j} />{!s.set.lyRoma && <><br /><Roma s={w.j} sent /></>}{zh && <div>{w.z}</div>}</button>)}</div>
   </main>
 }
 
@@ -94,19 +94,20 @@ export function MySongPage({ id }: { id: string }) {
   const known = uniq.filter(p => isKnown(p, s.cards)), fresh = uniq.filter(p => !isKnown(p, s.cards) && p.zh)
   const add = (ps: Piece[]) => addCards(ps.map(p => ({ k: 'w:' + p.card, z: p.zh })))
   const patch = (p: Partial<MySong>) => put({ songs: s.songs.map(y => (y.id === id ? { ...y, ...p } : y)) })
-  if (sing && st === 'ok') return <Sing title={m.title} back={() => setSing(false)} lines={lines.filter(l => l.length).map(l => ({ j: l.map(p => p.ruby).join(''), say: spoken(l) }))} video={{ yt: m.yt, t: m.t, save: p => patch(p) }} />
+  if (sing && st === 'ok') return <Sing title={m.title} back={() => setSing(false)} lines={lines.filter(l => l.length).map(l => ({ j: l.map(p => p.ruby).join(''), say: spoken(l), parts: l.map(p => ({ s: p.ruby, tail: p.tail })) }))} video={{ yt: m.yt, t: m.t, save: p => patch(p) }} />
+  const word = (ps: Piece[], k: number) => (s.set.lyRoma ? <KanaRoma s={ps[k].ruby} tail={ps[k].tail} next={ps[k + 1]?.ruby} /> : <Jp s={ps[k].ruby} />)
   const pickW = (p: Piece) => { setSel(p); setFix(''); say(spoken([p])) }
   return <main style={sel ? { paddingBottom: '22rem' } : undefined}><Head title={m.title} back={() => go('songs')} />
     <Links t={m.title} a={m.artist} />
     {m.guide && <div className="card"><h2>這首歌在唱什麼</h2><p>{m.guide.about}</p>
       <details><summary>每一段的意思</summary><ol className="parts">{m.guide.parts.map((p, i) => <li key={i}>{p}</li>)}</ol></details>
-      <details><summary>先認識這幾個說法</summary>{m.guide.points.map(([j, z], i) => <button key={i} className="line" style={{ textAlign: 'left', width: '100%' }} onClick={() => say(reading(j).replace(/〜/g, ''))}><Jp s={j} cls="jp mid" /><div>{z.split(/(\S*\[\S+?\]\S*)/).map((t, k) => (t.includes('[') ? <Jp key={k} s={t} /> : t))}</div></button>)}</details></div>}
+      <details><summary>先認識這幾個說法</summary>{m.guide.points.map(([j, z], i) => <button key={i} className="line hear" onClick={() => say(reading(j).replace(/〜/g, ''))}><Jp s={j} cls="jp mid" /><div>{z.split(/(\S*\[\S+?\]\S*)/).map((t, k) => (t.includes('[') ? <Jp key={k} s={t} /> : t))}</div></button>)}</details></div>}
     {st === 'load' && <p className="note" role="status">正在準備字典，第一次會久一點，請稍等…</p>}
     {st === 'bad' && <div className="note warn" role="alert"><p>字典沒有下載成功，請確認網路後再試一次。</p><button className="btn" onClick={load}>再試一次</button></div>}
     {st === 'ok' && <>
       <button className="btn main" onClick={() => setSing(true)}>跟唱</button>
       <div className="card"><h2>這首歌有 {uniq.length} 個不同的字，你學過 {known.length} 個</h2><div className="bar"><i style={{ width: `${uniq.length ? (known.length / uniq.length) * 100 : 0}%` }} /></div>{fresh.length > 0 && <button className="btn" onClick={() => add(fresh.slice(0, 8))}>先把 {Math.min(8, fresh.length)} 個新字加進複習</button>}{!hasJaVoice() && <p className="muted small">這台裝置可能沒有日文語音。手機可以到「設定」裡的文字轉語音，下載日文語音。</p>}{native && !hasJaVoice() && <button className="btn plain" onClick={() => voice.install()}>安裝日文語音</button>}</div>
-      <div className="card"><p className="muted">點字看意思。畫線的是還沒學過的字。</p>{lines.map((ps, i) => (ps.length ? <div key={i} className="line"><div className="jp mid" lang="ja">{ps.map((p, k) => (p.zh || p.word ? <button key={k} className={'tok ' + (p.word && !isKnown(p, s.cards) ? 'new' : '')} onClick={() => pickW(p)}><Jp s={p.ruby} /></button> : <span key={k}>{p.sf}</span>))}</div><div className="row"><button className="btn plain small" onClick={() => say(spoken(ps))}>🔊 唸這句</button><a className="btn plain small" target="_blank" rel="noreferrer" href={web('https://translate.google.com/?sl=ja&tl=zh-TW&op=translate&text=', ps.map(p => p.sf).join(''))}>整句翻譯</a></div></div> : <div key={i} style={{ height: '.6rem' }} />))}</div>
+      <div className="card"><RomaSwitch /><p className="muted">👆 有畫線的字都可以點，會出現意思。黃線是還沒學過的字。</p>{lines.map((ps, i) => (ps.length ? <div key={i} className="line"><div className="jp mid" lang="ja">{ps.map((p, k) => (p.zh || p.word ? <button key={k} className={'tok ' + (p.word && !isKnown(p, s.cards) ? 'new' : '')} onClick={() => pickW(p)}>{word(ps, k)}</button> : <span key={k}>{word(ps, k)}</span>))}</div><div className="row"><button className="btn plain small" onClick={() => say(spoken(ps))}>🔊 唸這句</button><a className="btn plain small" target="_blank" rel="noreferrer" href={web('https://translate.google.com/?sl=ja&tl=zh-TW&op=translate&text=', ps.map(p => p.sf).join(''))}>整句翻譯</a></div></div> : <div key={i} style={{ height: '.6rem' }} />))}</div>
       <p className="muted small">唸法和意思由字典自動整理，偶爾會猜錯，歌手唱的才是標準。發現唸法不同時，點那個字就能改。整句翻譯會打開 Google 翻譯。</p>
     </>}
     {ask ? <div className="note warn"><p>確定要刪掉這首歌嗎？加進複習的字會留著。</p><div className="row"><button className="btn" onClick={() => { put({ songs: s.songs.filter(y => y.id !== id) }); go('songs') }}>刪掉</button><button className="btn plain" onClick={() => setAsk(false)}>先不要</button></div></div> : <button className="btn plain" onClick={() => setAsk(true)}>刪掉這首歌</button>}

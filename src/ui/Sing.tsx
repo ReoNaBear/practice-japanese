@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { onStopAll, play, setBusy, stop } from '../lib/audio'
-import { surface } from '../lib/kana'
+import { kanaRoma, surface, type Part } from '../lib/kana'
 import { lineAt, loadYT, videoId, type Player } from '../lib/youtube'
-import { Head, Jp, Roma } from './bits'
+import { get, put, useStore } from '../lib/store'
+import { Head, Lyric, Roma } from './bits'
 
-export type SingLine = { j: string; z?: string; a?: string; say?: string }
+export type SingLine = { j: string; z?: string; a?: string; say?: string; parts?: Part[] }
 type Video = { yt?: string; t?: (number | null)[]; save: (p: { yt?: string; t?: (number | null)[] }) => void }
 
 /** 跟唱:現在這句放大。沒有影片就一句一句朗讀,有影片就跟著影片的時間走 */
 export function Sing({ title, lines, video, back }: { title: string; lines: SingLine[]; video?: Video; back: () => void }) {
   const [i, setI] = useState(0)
+  const { set } = useStore()
   const [on, setOn] = useState(false)
   const [again, setAgain] = useState(false)
   const [slow, setSlow] = useState(false)
@@ -90,12 +92,13 @@ export function Sing({ title, lines, video, back }: { title: string; lines: Sing
   }
   const speed = () => { const s = !slow; setSlow(s); live.current.slow = s; if (yt) pl.current?.setPlaybackRate?.(s ? 0.75 : 1); else if (on) read(i) }
 
-  return <main className="sing"><Head title={title} back={back} />
+  return <main className={yt ? 'sing vid' : 'sing'}><Head title={title} back={back} />
     {yt && <div className="video" ref={box} />}
     {bad && <p className="note warn" role="alert">{bad}</p>}
     {video && !yt && <details className="card"><summary>加上 YouTube 影片，跟著原曲唱</summary><p className="muted">在 YouTube 按「分享」，複製連結，貼到這裡。</p><label>影片連結<input value={link} onChange={e => setLink(e.target.value)} inputMode="url" placeholder="https://youtu.be/…" /></label>{link && !videoId(link) && <p className="note warn">這看起來不像 YouTube 連結。</p>}<button className="btn" disabled={!videoId(link)} onClick={() => { pause(); video.save({ yt: videoId(link)!, t: [] }); setI(0) }}>用這支影片</button></details>}
     {yt && !timed && !marking && <div className="note"><p>要先對一次時間，歌詞才會跟著跑。播放影片，每唱到新的一句就按一下，只要做一次。</p><button className="btn" onClick={() => { setI(0); setMarking(true); pl.current?.seekTo(0, true); pl.current?.playVideo() }}>開始對時間</button></div>}
-    <div ref={list} className="lyrics">{lines.map((x, n) => <button key={n} className={'ly ' + (n === i ? 'now' : '')} aria-current={n === i || undefined} onClick={() => jump(n)}><Jp s={x.j} cls="jp mid" />{n === i && <><br /><Roma s={x.j} sent /></>}{zh && x.z && <div className="muted">{x.z}</div>}</button>)}</div>
+    <p className="muted small">👆 點一句，就從那句開始。</p>
+    <div ref={list} className="lyrics">{lines.map((x, n) => <button key={n} className={'ly ' + (n === i ? 'now' : '')} aria-current={n === i || undefined} onClick={() => jump(n)}><Lyric s={x.j} parts={x.parts} />{n === i && !set.lyRoma && <><br />{x.parts ? set.romaji && <span className="muted">{x.parts.map((p, k) => kanaRoma(p.s, p.tail, x.parts![k + 1]?.s).flatMap(g => g.c.map(c => c.r)).join('')).filter(Boolean).join(' ')}</span> : <Roma s={x.j} sent />}</>}{zh && x.z && <div className="muted">{x.z}</div>}</button>)}</div>
     {yt && !marking && <details className="card"><summary>影片設定</summary><div className="opts">
         {timed && <button className="btn plain small" onClick={() => { pause(); setI(0); setMarking(true); pl.current?.seekTo(0, true); pl.current?.playVideo() }}>重新對時間</button>}
         {yt && <button className="btn plain small" onClick={() => { pause(); video!.save({ yt: undefined, t: undefined }); setI(0) }}>拿掉影片，改用朗讀</button>}
@@ -107,7 +110,7 @@ export function Sing({ title, lines, video, back }: { title: string; lines: Sing
         <div className="row"><button className="btn plain grow" disabled={!i} onClick={() => { const b = i - 1; setI(b); const at = t[b]; if (at != null) pl.current?.seekTo(Math.max(0, at - 3), true) }}>退回一句</button><button className="btn plain grow" onClick={() => { setMarking(false); setI(0) }}>先到這裡</button></div>
       </> : <>
         <div className="row nowrap"><button className="btn plain grow" disabled={!i} onClick={() => jump(i - 1)}>上一句</button><button className="btn main grow" onClick={() => { if (on) pause(); else if (yt) pl.current?.playVideo?.(); else read(i) }}>{on ? '暫停' : '播放'}</button><button className="btn plain grow" disabled={i + 1 >= lines.length} onClick={() => jump(i + 1)}>下一句</button></div>
-        <div className="seg"><button aria-pressed={again} onClick={() => setAgain(!again)}>重複這句</button><button aria-pressed={slow} onClick={speed}>放慢</button>{lines.some(x => x.z) && <button aria-pressed={zh} onClick={() => setZh(!zh)}>中文</button>}</div>
+        <div className="seg"><button aria-pressed={again} onClick={() => setAgain(!again)}>重複這句</button><button aria-pressed={slow} onClick={speed}>放慢</button><button aria-pressed={!!set.lyRoma} onClick={() => put({ set: { ...get().set, lyRoma: !set.lyRoma } })}>拼音</button>{lines.some(x => x.z) && <button aria-pressed={zh} onClick={() => setZh(!zh)}>中文</button>}</div>
       </>}
     </div></div>
   </main>

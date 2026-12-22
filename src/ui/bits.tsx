@@ -1,12 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
-import { parseRuby, reading, romaji, surface } from '../lib/kana'
+import { kanaRoma, parseRuby, partsOf, reading, romaji, surface, type Part } from '../lib/kana'
 import { play, stop } from '../lib/audio'
-import { useStore } from '../lib/store'
+import { get, put, useStore } from '../lib/store'
 import type { Item } from '../lib/course'
 
 /** 日文加上漢字唸法;空格處稍微斷開 */
 export function Jp({ s, cls = '' }: { s: string; cls?: string }) {
   return <span lang="ja" className={cls}>{s.split(' ').map((w, i) => <span key={i} className={s.includes(' ') ? 'wd' : ''}>{parseRuby(w).map((g, j) => (g.r ? <ruby key={j}>{g.t}<rt>{g.r}</rt></ruby> : <span key={j}>{g.t}</span>))}</span>)}</span>
+}
+/** 每個假名上面加羅馬拼音 */
+export function KanaRoma({ s, tail, next }: Part & { next?: string }) {
+  return <span lang="ja" className="kr">{kanaRoma(s, tail, next).map((g, i) => { const cs = g.c.map((c, k) => <span key={k} className="c"><i aria-hidden>{c.r || '\u00a0'}</i>{c.k}</span>); return g.t ? <span key={i} className="k"><span className="f">{cs}</span>{g.t}</span> : <span key={i}>{cs}</span> })}</span>
+}
+/** 一句歌詞:照開關決定假名上要不要有羅馬拼音 */
+export function Lyric({ s, parts }: { s: string; parts?: Part[] }) {
+  if (!useStore().set.lyRoma) return <Jp s={s} cls="jp mid" />
+  const ps = parts ?? partsOf(s)
+  return <span className="jp mid">{ps.map((p, i) => <span key={i} className={parts ? '' : 'wd'}><KanaRoma {...p} next={ps[i + 1]?.s} /></span>)}</span>
+}
+export function RomaSwitch() {
+  const on = !!useStore().set.lyRoma
+  return <button className="switch" role="switch" aria-checked={on} onClick={() => put({ set: { ...get().set, lyRoma: !on } })}><span className="grow">羅馬拼音</span><span className="muted small">{on ? '開' : '關'}</span><i aria-hidden /></button>
 }
 export function Roma({ s, sent }: { s: string; sent?: boolean }) {
   return useStore().set.romaji ? <span className="muted">{romaji(s, sent)}</span> : null
@@ -19,7 +33,7 @@ export function Bar({ v }: { v: number }) {
   return <div className="bar" role="progressbar" aria-valuenow={Math.round(v * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${v * 100}%` }} /></div>
 }
 export function Head({ title, back, right }: { title: string; back?: () => void; right?: React.ReactNode }) {
-  return <div className="top">{back && <button className="btn plain" onClick={back}>← 返回</button>}<h1 style={{ flex: 1 }}>{title}</h1>{right}</div>
+  return <header className="head">{back && <button className="btn plain" onClick={back}>← 返回</button>}<h1 style={{ flex: 1 }}>{title}</h1>{right}</header>
 }
 export const go = (h: string) => { location.hash = h }
 export function useHash() {

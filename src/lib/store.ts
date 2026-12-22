@@ -14,7 +14,7 @@ export type State = {
   at: { id: string; step: number } | null
   songs: MySong[]
   trip: { fav: string[]; allergy: string[]; hotel: string; sos: string; med: string }
-  set: { size: number; romaji: boolean; slow: boolean; rest: number }
+  set: { size: number; romaji: boolean; lyRoma?: boolean; slow: boolean; rest: number }
 }
 const KEY = 'mama-nihongo'
 const fresh = (): State => ({ v: 1, done: {}, cards: {}, mins: {}, exams: {}, at: null, songs: [], trip: { fav: [], allergy: [], hotel: '', sos: '', med: '' }, set: { size: 1, romaji: true, slow: false, rest: 30 } })

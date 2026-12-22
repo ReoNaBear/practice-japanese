@@ -33,7 +33,7 @@ function weakQs(): Q[] {
 
 export function More() {
   const n = weakKeys(useStore()).length
-  const Row = ({ to, t, d }: { to: string; t: string; d: string }) => <button className="item" onClick={() => go(to)}><span className="grow"><b>{t}</b><br /><span className="muted small">{d}</span></span><span aria-hidden>›</span></button>
+  const Row = ({ to, t, d }: { to: string; t: string; d: string }) => <button className="item nav" onClick={() => go(to)}><span className="grow"><b>{t}</b><br /><span className="muted small">{d}</span></span></button>
   return <main><Head title="多練一點" back={() => go('')} /><p className="muted">每種大約 5 分鐘，挑想練的就好。</p>
     <Row to="drill/hear" t="聽力練習" d="先聽日文，再選意思" />
     <Row to="drill/weak" t="常錯的字" d={n ? `有 ${n} 個字比較容易忘，一起多看幾次` : '目前沒有，很棒'} />
@@ -43,7 +43,7 @@ export function More() {
 }
 export function Price() {
   return <main><Head title="聽價錢" back={() => history.back()} /><p className="muted">選一個範圍，從小的開始。</p>
-    {['幾百日圓：便利商店', '幾千日圓：餐廳、藥妝', '幾萬日圓：飯店、買衣服'].map((t, i) => <button key={i} className="item" onClick={() => go('drill/price' + i)}><span className="grow"><b>{t}</b></span><span aria-hidden>›</span></button>)}</main>
+    {['幾百日圓：便利商店', '幾千日圓：餐廳、藥妝', '幾萬日圓：飯店、買衣服'].map((t, i) => <button key={i} className="item nav" onClick={() => go('drill/price' + i)}><span className="grow"><b>{t}</b></span></button>)}</main>
 }
 const KINDS: Record<string, [string, () => Q[]]> = { hear: ['聽力練習', hearing], weak: ['常錯的字', weakQs], sign: ['認招牌', signQs], price0: ['聽價錢', () => priceQs(0)], price1: ['聽價錢', () => priceQs(1)], price2: ['聽價錢', () => priceQs(2)] }
 export function Drill({ id }: { id: string }) {

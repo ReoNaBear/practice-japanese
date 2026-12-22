@@ -15,8 +15,8 @@ function Show({ b, back }: { b: Big; back: () => void }) {
   return <main><Head title="給對方看" back={back} /><div className="card center"><Jp s={b.w.j} cls="jp big" />{b.extra && <p lang="ja" className="jp mid" style={{ whiteSpace: 'pre-wrap', userSelect: 'text' }}>{b.extra}</p>}<Roma s={b.w.j} sent /><h2>{b.w.z}</h2><Listen w={b.w} />
     {sentIndex.has(b.w.j) && <button className="btn plain" aria-pressed={on} onClick={() => setTrip({ fav: on ? fav.filter(x => x !== b.w.j) : [b.w.j, ...fav] })}>{on ? '★ 已放進小抄' : '☆ 放進我的小抄'}</button>}</div></main>
 }
-const Sent = ({ s, open }: { s: Item; open: (b: Big) => void }) => <button className="item" onClick={() => { open({ w: s }); playItem(s) }}><span className="grow"><b>{s.z}</b><br /><Jp s={s.j} cls="jp mid" /></span></button>
-const Link = ({ to, t, d }: { to: string; t: string; d: string }) => <button className="item" onClick={() => go(to)}><span className="grow"><b>{t}</b><br /><span className="muted small">{d}</span></span><span aria-hidden>›</span></button>
+const Sent = ({ s, open }: { s: Item; open: (b: Big) => void }) => <button className="item" onClick={() => { open({ w: s }); playItem(s) }}><span className="grow"><b>{s.z}</b><br /><Jp s={s.j} cls="jp mid" /></span><span aria-hidden>🔊</span></button>
+const Link = ({ to, t, d }: { to: string; t: string; d: string }) => <button className="item nav" onClick={() => go(to)}><span className="grow"><b>{t}</b><br /><span className="muted small">{d}</span></span></button>
 
 export function Trip() {
   const [big, setBig] = useState<Big | null>(null)
@@ -27,7 +27,7 @@ export function Trip() {
     <Link to="notes" t="我的小抄" d="過敏、飯店地址、緊急聯絡人和常用句子" />
     <Link to="price" t="聽價錢" d="聽店員說多少錢" /><Link to="drill/sign" t="認招牌" d="店門口、車站、菜單上的字" />
     <h2>旅行會話</h2><p className="muted">點一句就會放大和發音，可以直接拿給店員看。</p>
-    <details className="card"><summary>情境對話，換你說說看</summary><div className="opts">{talks.map(l => <button key={l.id} className="item" onClick={() => go('lesson/' + l.id)}><span className="grow">{l.title}</span><span aria-hidden>›</span></button>)}</div></details>
+    <details className="card"><summary>情境對話，換你說說看</summary><div className="opts">{talks.map(l => <button key={l.id} className="item nav" onClick={() => go('lesson/' + l.id)}><span className="grow">{l.title}</span></button>)}</div></details>
     {groups.map(l => <details key={l.id} className="card"><summary>{l.title}</summary><div className="opts">{l.sents.map(s => <Sent key={s.j} s={s} open={setBig} />)}</div></details>)}
   </main>
 }

@@ -1,9 +1,9 @@
 import { align, hasKanji, reading, surface, toHira } from './kana'
 import { ver, wordIndex } from './course'
 
-export type Tok = { surface_form: string; pos: string; pos_detail_1: string; conjugated_form: string; basic_form: string; reading?: string }
+export type Tok = { surface_form: string; pos: string; pos_detail_1: string; conjugated_form: string; basic_form: string; reading?: string; pronunciation?: string }
 /** 歌詞裡的一個詞:ruby 是標好唸法的寫法,base 是字典形 */
-export type Piece = { sf: string; ruby: string; base: string; zh?: string; notes: string[]; word: boolean; card?: string; say?: string }
+export type Piece = { sf: string; ruby: string; base: string; zh?: string; notes: string[]; word: boolean; card?: string; say?: string; tail?: boolean }
 /** 要唸出來的文字:唸法有訂正過就用假名,不然語音會照漢字唸 */
 export const spoken = (ps: Piece[]) => ps.map(p => p.say ?? p.sf).join('')
 
@@ -47,6 +47,8 @@ export function loadAnalyzer(): Promise<void> {
   })().catch(e => { loading = null; throw e }))
 }
 
+/** 結尾的「は、へ」是不是唸 wa、e:字典的發音欄會寫成 ワ、エ */
+const tail = (t: Tok) => (/は$/.test(t.surface_form) && /ワ$/.test(t.pronunciation ?? '')) || (/へ$/.test(t.surface_form) && /エ$/.test(t.pronunciation ?? ''))
 const hira = (t: Tok) => toHira(t.reading ?? t.surface_form)
 /** 用我們核對過的唸法修正常見誤判,例如「側」是 そば、「過ぎる」是 すぎる */
 function rubyOf(sf: string, base: string, read: string, prevNum: boolean): string {
@@ -83,7 +85,7 @@ export function analyzeLine(line: string, fix: Record<string, string> = {}): Pie
       if (sf === '何' && /^(です|でし|だ|の|と|で|て)/.test(ts[i + 1]?.surface_form ?? '')) read = 'なん'
       const text = /[ぁ-ゖァ-ヶ一-龯]/.test(sf)
       const base = n === 1 && t.basic_form !== '*' ? t.basic_form : sf
-      out.push({ sf, base, ruby: local[sf] && !local[sf].includes('[') ? `${sf}[${local[sf]}]` : rubyOf(sf, sf, read, prevNum), zh: text ? look(sf) : undefined, notes: [], word: text && t.pos_detail_1 !== '数' })
+      out.push({ sf, base, ruby: local[sf] && !local[sf].includes('[') ? `${sf}[${local[sf]}]` : rubyOf(sf, sf, read, prevNum), zh: text ? look(sf) : undefined, notes: [], word: text && t.pos_detail_1 !== '数', tail: tail(g[n - 1]) })
       i += n
       continue
     }
@@ -106,7 +108,7 @@ export function analyzeLine(line: string, fix: Record<string, string> = {}): Pie
     }
     const sf = t.surface_form, grammar = t.pos === '助詞' || t.pos === '助動詞'
     const zh = t.pos === '助詞' ? PART[sf] : t.pos === '助動詞' ? END[t.basic_form] ?? END[sf] : t.pos === '記号' ? undefined : look(sf)
-    out.push({ sf, base: t.basic_form === '*' ? sf : t.basic_form, ruby: grammar || t.pos === '記号' ? sf : rubyOf(sf, sf, hira(t), prevNum), zh, notes: [], word: !grammar && t.pos !== '記号' && /[ぁ-ゖァ-ヶ一-龯]/.test(sf) })
+    out.push({ sf, base: t.basic_form === '*' ? sf : t.basic_form, ruby: grammar || t.pos === '記号' ? sf : rubyOf(sf, sf, hira(t), prevNum), zh, notes: [], word: !grammar && t.pos !== '記号' && /[ぁ-ゖァ-ヶ一-龯]/.test(sf), tail: tail(t) })
     i++
   }
   // 訂正也可以直接寫整個詞的標法,例如「飛[と]び出[だ]そう」

@@ -55,6 +55,34 @@ export function romaji(raw: string, sentence = false): string {
   }).join(' ').trim()
 }
 
+/** 逐個假名標羅馬拼音用:t 有值就是漢字,c 是它的唸法;k 是假名、r 是拼音 */
+export type RomaSeg = { t?: string; c: { k: string; r: string }[] }
+/** tail:最後的「は、へ」是助詞,唸 wa、e;next:後面接的字,「っ」要看下一個音 */
+export function kanaRoma(s: string, tail = false, next = ''): RomaSeg[] {
+  const segs = parseRuby(s), read = segs.map(g => toHira(g.r ?? g.t))
+  const end = read.join('').search(/[はへ][^ぁ-ゖー]*$/)
+  let at = 0, prev = ''
+  return segs.map((g, n) => {
+    const raw = g.r ?? g.t, h = read[n], full = h + read.slice(n + 1).join('') + toHira(reading(next)), c: RomaSeg['c'] = []
+    for (let i = 0; i < h.length; i++, at++) {
+      const x = h[i]
+      if (!/[ぁ-ゖー]/.test(x)) { const l = c.at(-1); if (l && !l.r && !/[ぁ-ゖー]/.test(toHira(l.k))) l.k += raw[i]; else c.push({ k: raw[i], r: '' }); prev = ''; continue }
+      const two = i + 1 < h.length ? T[h.slice(i, i + 2)] : undefined
+      let r = T[x] ?? ''
+      if (x === 'っ') { const m = T[full.slice(i + 1, i + 3)] ?? T[full[i + 1]] ?? ''; r = m.startsWith('ch') ? 't' : /^[^aiueo]/.test(m) ? m[0] : '' }
+      else if (x === 'ー') r = prev.match(/[aiueo]$/)?.[0] ?? ''
+      else if (two) { c.push({ k: raw.slice(i, i + 2), r: two }); prev = two; i++; at++; continue }
+      else if (x === 'を') r = 'o'
+      else if (tail && at === end) r = x === 'は' ? 'wa' : 'e'
+      c.push({ k: raw[i], r }); prev = r
+    }
+    return g.r ? { t: g.t, c } : { c }
+  })
+}
+export type Part = { s: string; tail?: boolean }
+/** 用空格斷句的句子,切成一段一段,順便找出句尾助詞 */
+export const partsOf = (s: string): Part[] => s.split(' ').map(w => ({ s: w, tail: /[はへ][、。？！]?$/.test(w) && reading(w).replace(/[、。？！]/g, '').length > 1 }))
+
 /** 把漢字和讀音對齊,回傳「漢字[かな]」寫法;對不齊就整個標 */
 export function align(sf: string, kn: string): string {
   if (!hasKanji(sf)) return sf

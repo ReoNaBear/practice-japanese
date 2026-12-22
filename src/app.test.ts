@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { align, reading, romaji, surface } from './lib/kana'
+import { align, kanaRoma, reading, romaji, surface } from './lib/kana'
 import { grade, GAP, miss, readState, today, weakKeys, type Card } from './lib/store'
 import { mergeSongs, readSongs } from './lib/songfile'
 import { lineAt, videoId } from './lib/youtube'
@@ -139,6 +139,17 @@ describe('歌詞解析', () => {
     expect(ps.map(p => p.ruby).join('')).toBe('好[す]きな女性[ひと]が飛[と]び出[だ]そう')
     expect(spoken(ps)).toBe('好きなひとがとびだそう')
     expect(spoken(analyzeLine('運命(さだめ)を信じる'))).toBe('さだめを信じる')
+  })
+  it('每個假名上的羅馬拼音', () => {
+    const r = (s: string) => { const ps = analyzeLine(s); return ps.map((p, i) => kanaRoma(p.ruby, p.tail, ps[i + 1]?.ruby).flatMap(g => g.c.map(c => c.r)).filter(Boolean).join('-')).filter(Boolean).join(' ') }
+    expect(r('私は海へ行った')).toBe('wa-ta-shi wa u-mi e i-t-ta')
+    expect(r('母は花を見る')).toBe('ha-ha wa ha-na o mi-ru')
+    expect(r('静かだった')).toMatch(/da-?t ?-?ta$/)
+    expect(r('はるかへ')).toMatch(/^ha-ru-ka e$/)
+    const f = (s: string, t = false) => kanaRoma(s, t).flatMap(g => g.c.map(c => c.k + c.r))
+    expect(f('マッチのコーヒー')).toEqual(['マma', 'ッt', 'チchi', 'のno', 'コko', 'ーo', 'ヒhi', 'ーi'])
+    expect(f('今日[きょう]は、', true)).toEqual(['きょkyo', 'うu', 'はwa', '、'])
+    expect(f('切[きっ]符[ぷ] OK')).toEqual(['きki', 'っp', 'ぷpu', ' OK'])
   })
   it('修正常見的唸法誤判', () => {
     expect(kn('二人の夜')).toBe('ふたりのよる')

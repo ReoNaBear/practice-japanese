@@ -244,6 +244,29 @@ const flows = {
     await click(y, '重複這句'); await y.evaluate(() => { window.__t = 9.9 }); await wait(400)
     assert(await at() === 1 && await y.evaluate(() => window.__seek) === 5.75, '沒有重複')
     await click(y, '放慢'); assert(await y.evaluate(() => window.__r) === 0.75, '沒有放慢'); await shot(y, 'sing-video')
+    const v = await y.evaluate(async () => { scrollTo(0, 9999); await new Promise(r => setTimeout(r, 200)); return [scrollY, document.querySelector('.video').getBoundingClientRect().top] }); assert(v[0] < 90 || v[1] === 0, '影片沒有固定在上面 ' + v)
+    return ''
+  },
+  async 標題列和拼音開關() {
+    const seed = `localStorage['mama-nihongo']=localStorage['mama-nihongo']??JSON.stringify({v:1,done:{},cards:{},set:{size:2},songs:[{id:'t1',title:'測試用很長很長的歌名でも大丈夫かな',artist:'',text:Array(8).fill('私は海へ行った\\n東京の夜を抱きしめて').join('\\n'),fix:{},guide:{about:'測試',parts:['一'],points:[['海[うみ]','海']]}}]})`
+    const p = await open('my/t1', seed, 360, 760), c = await p.createCDPSession()
+    await c.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 48, topMax: 48, bottom: 24, bottomMax: 24 } })
+    await p.waitForSelector('.tok', { timeout: 40000 })
+    const head = () => p.evaluate(() => { const h = document.querySelector('.head').getBoundingClientRect(), b = document.querySelector('.head .btn').getBoundingClientRect(), t = document.querySelector('h1').getBoundingClientRect(); return [h.top, b.top, t.top, scrollY] })
+    let h = await head(); assert(h[1] >= 48 && h[2] >= 48, '標題被鏡頭擋到 ' + h); await shot(p, 'head-top')
+    await p.click('.switch'); await wait(200); assert((await store(p)).set.lyRoma === true, '開關沒存'); await noOverflow(p, '拼音')
+    const ro = await p.$$eval('.line', e => { const l = e.find(x => x.querySelector('.kr') && x.textContent.includes('私')); return [...l.querySelectorAll('.kr .c i')].map(x => x.textContent).join('-') })
+    assert(ro === 'wa-ta-shi-wa-u-mi-e-i-t-ta', '拼音不對 ' + ro)
+    await p.evaluate(() => document.querySelector('.switch').scrollIntoView({ block: 'center' })); await wait(150)
+    assert(await p.evaluate(() => document.querySelector('.head').offsetHeight) < 48 + 110, '標題列太高'); h = await head(); assert(h[3] > 100 && h[0] === 0 && h[1] >= 48, '捲動後標題沒有固定 ' + h); await shot(p, 'head-roma')
+    await click(p, '跟唱'); await wait(500); assert(await p.$('.ly .kr'), '跟唱沒有拼音'); await noOverflow(p, '跟唱拼音'); await shot(p, 'sing-roma')
+    const cut = await p.evaluate(() => document.querySelector('.ly.now').getBoundingClientRect().bottom - document.querySelector('.deck').getBoundingClientRect().top); assert(cut <= 0, '唱到的這句被按鈕擋住 ' + cut)
+    await click(p, '拼音'); assert(!(await p.$('.ly .kr')), '拼音關不掉')
+    for (const x of ['', 'course', 'songs', 'talk', 'set', 'kana', 'more', 'lesson/h11']) {
+      await p.evaluate(x => { location.hash = x }, x); await wait(250); await noOverflow(p, x || '今天')
+      const y = await p.evaluate(() => Math.min(...[...document.querySelectorAll('main button,main h1,main h2')].map(e => e.getBoundingClientRect()).filter(r => r.height).map(r => r.top)))
+      assert(y >= 48, '最上面被擋到 ' + x + ' ' + y); if (['', 'course', 'songs', 'talk'].includes(x)) await shot(p, 'ui-' + (x || 'home'))
+    }
     return ''
   },
   async 全部下載後斷網() {

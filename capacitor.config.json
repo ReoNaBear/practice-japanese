@@ -2,6 +2,16 @@
   "appId": "io.github.reonabear.nihongo",
   "appName": "日文時光",
   "webDir": "dist-app",
-  "server": { "hostname": "reonabear.github.io" },
-  "android": { "backgroundColor": "#f5f2e9" }
+  "server": {
+    "hostname": "reonabear.github.io"
+  },
+  "android": {
+    "backgroundColor": "#f5f2e9"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "LIGHT",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
 }
