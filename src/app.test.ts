@@ -9,6 +9,7 @@ import { lineAt, videoId } from './lib/youtube'
 import { canReview, dailyQs, week } from './pages/Learn'
 import { kanaPool, kanaTest } from './pages/Kana'
 import { priceQs } from './pages/More'
+import { judge, kanjiNum } from './lib/speech'
 import { allergyLine } from './pages/Trip'
 import { tick } from './lib/rest'
 import { checkFree, checkStroke, type P } from './lib/strokes'
@@ -277,6 +278,17 @@ describe('歌詞解析', () => {
   it('括號標音、自己改的唸法都會採用', () => {
     expect(kn('二人の運命(さだめ)')).toBe('ふたりのさだめ')
     expect(kn('瞬間を', { 瞬間: 'とき' })).toBe('ときを')
+  })
+  it('開口說:比唸法不比漢字,亂說不會過', () => {
+    expect([100, 380, 1500, 12000, 7].map(kanjiNum)).toEqual(['百', '三百八十', '千五百', '一万二千', '七'])
+    const read = (t: string) => analyzeLine(t.replace(/\d+/g, n => kanjiNum(+n))).map(p => reading(p.ruby)).join(''), go = (j: string, ...t: string[]) => judge(j, t, read)
+    expect(go('トイレは どこですか。', 'トイレはどこですか').rate).toBe(1)
+    expect(go('水[みず]を ください。', '見ずをください').rate).toBe(1)
+    expect(go('これは いくらですか。', '今日はいい天気', 'これはいくらですか').rate).toBe(1)
+    expect(go('駅[えき]は どこですか。', 'お腹が空きました').rate).toBeLessThan(0.5)
+    const v = go('駅[えき]は どこですか。', '今日はどこですか'); expect(v.rate).toBeLessThan(0.85); expect(v.bits.map(b => b.ok)).toEqual([false, true])
+    expect(go('はい', 'はいいろのねこがいます').rate).toBeLessThan(0.5)
+    for (const l of lessons.filter(l => l.id.startsWith('li'))) for (const x of l.sents) expect(go(x.j, surface(x.j)).rate, x.j).toBe(1)
   })
   it('聽歌認字:答案只有一個,解釋不會太長', () => {
     expect(shortZh('〈藝〉快動作(用慢速度拍攝)；加速')).toBe('快動作')

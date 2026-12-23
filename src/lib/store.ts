@@ -22,7 +22,7 @@ export type State = {
   daily: Record<number, number>
   mocks: { d: number; s: [number, number][] }[]
   trip: { fav: string[]; allergy: string[]; hotel: string; sos: string; med: string }
-  set: { size: number; romaji: boolean; lyRoma?: boolean; slow: boolean; rest: number }
+  set: { size: number; romaji: boolean; lyRoma?: boolean; slow: boolean; rest: number; noBackup?: boolean }
 }
 const KEY = 'mama-nihongo'
 const fresh = (): State => ({ v: 1, done: {}, cards: {}, mins: {}, exams: {}, at: null, songs: [], favs: [], daily: {}, mocks: [], trip: { fav: [], allergy: [], hotel: '', sos: '', med: '' }, set: { size: 1, romaji: true, slow: false, rest: 30 } })

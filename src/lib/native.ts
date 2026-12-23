@@ -32,6 +32,11 @@ if (native) voice.check()
 type YtState = { signedIn: boolean; rejected?: boolean }
 /** 在 App 裡登入 YouTube,付費會員的影片才不會有廣告。只拿得到「有沒有登入」 */
 export const ytLogin = registerPlugin<{ status(): Promise<YtState>; open(): Promise<YtState>; logout(): Promise<YtState> }>('YouTubeLogin')
+/** 每天提醒:hour 是幾點,-1 是不提醒 */
+type Remind = { hour: number; allowed: boolean }
+export const reminder = registerPlugin<{ get(): Promise<Remind>; set(o: { hour: number }): Promise<Remind>; done(o: { day: string }): Promise<void>; show(): Promise<void> }>('Reminder')
+export const backupFile = registerPlugin<{ save(o: { name: string; text: string }): Promise<{ folder: string }> }>('Backup')
+export const ear = registerPlugin<{ available(): Promise<{ ok: boolean }>; start(): Promise<{ texts: string[] }>; stop(): Promise<void>; cancel(): Promise<void> }>('Hear')
 /** 手機的返回鍵:回上一頁,在首頁就收到背景 */
 export function backKey() {
   if (native) App.addListener('backButton', () => { if (location.hash.length > 1) history.back(); else App.minimizeApp() })

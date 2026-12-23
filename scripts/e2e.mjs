@@ -80,7 +80,7 @@ const flows = {
   async 上課與手寫() {
     const p = await open('')
     await shot(p, 'home'); await noOverflow(p, '首頁')
-    await click(p, '開始上課'); await click(p, '下一步'); await wait(300); await shot(p, 'kana'); await click(p, '下一步')
+    assert((await p.$$('.step')).length === 2 && (await p.$eval('.step.now', e => e.innerText)).includes('上課'), '第一次打開應該先上課'); await p.click('.step.now'); await wait(60); await click(p, '下一步'); await wait(300); await shot(p, 'kana'); await click(p, '下一步')
     await wait(3200); await shot(p, 'write-show')
     await click(p, '我來描描看')
     await p.$eval('.pad', e => e.scrollIntoView({ block: 'center' }))
@@ -119,7 +119,7 @@ const flows = {
       localStorage['mama-nihongo'] = JSON.stringify(s)
     })
     await p.goto(URL0 + '#'); await p.reload(); await p.waitForSelector('main')
-    await click(p, '開始複習'); await quiz(p)
+    await p.click('.step.now'); await wait(60); await quiz(p)
     assert(Object.values((await store(p)).cards).every(c => c.b === 2), '複習沒有往後排')
     return `題數 ${n}`
   },
@@ -276,7 +276,7 @@ const flows = {
   // 手機把字型和螢幕都放大時
   async 手機放大() {
     const seed = `localStorage['mama-fs']='1.6';localStorage['mama-nihongo']=localStorage['mama-nihongo']??JSON.stringify({v:1,done:{h1:1},cards:{},set:{size:1,romaji:true},songs:[{id:'t1',title:'長い名前の歌でも大丈夫かな',artist:'歌手の名前',text:Array(9).fill('もっと違う季節に会いたかった').join('\\n'),fix:{}}]})`
-    for (const h of ['', 'course', 'kana', 'write/あ', 'songs', 'talk', 'notes', 'more', 'set', 'lesson/h11', 'kanatest', 'review', 'n4', 'n4d/read', 'n4d/g', 'text/r3', 'text/l6', 'mock', 'my/t1']) {
+    for (const h of ['', 'course', 'kana', 'write/あ', 'songs', 'talk', 'notes', 'more', 'set', 'lesson/h11', 'kanatest', 'review', 'speak', 'n4', 'n4d/read', 'n4d/g', 'text/r3', 'text/l6', 'mock', 'my/t1']) {
       const p = await open(h, seed, 320, 640); await wait(/^(n4|text|mock)/.test(h) ? 700 : 150); await noOverflow(p, '放大 ' + h)
       const cut = await p.$$eval('button,.btn,summary,h1,h2', es => es.filter(e => e.clientWidth && e.offsetParent && e.scrollWidth > e.clientWidth + 3).map(e => e.innerText.slice(0, 12)))
       assert(!cut.length, `放大 ${h} 字被切掉:${cut}`)
@@ -309,10 +309,22 @@ const flows = {
   async 每日複習() {
     const cards = Object.fromEntries([...'あいうえおかきくけこさしすせそ'].map((c, i) => ['k:' + c, { b: 3, d: i < 2 ? 1 : 99999 }]))
     const p = await open('', `if(!localStorage.seeded){localStorage.seeded=1;localStorage['mama-nihongo']=${JSON.stringify(JSON.stringify({ v: 1, done: { h1: 1 }, cards, set: {} }))}}`)
-    assert((await text(p)).includes('今天的每日複習'), '首頁沒有每日複習'); await shot(p, 'daily-home'); await noOverflow(p, '首頁每日複習')
-    await click(p, '開始複習'); await quiz(p); const t = await text(p); assert(t.includes('今天的複習完成了') && t.includes('有 1 天做了複習'), '複習沒有完成'); await shot(p, 'daily-end')
+    const now = () => p.$eval('.step.now', e => e.innerText); assert((await now()).includes('每日複習') && (await p.$$('.step')).length === 3, '首頁沒有每日複習'); await shot(p, 'daily-home'); await noOverflow(p, '首頁每日複習')
+    await p.click('.step.now'); await wait(60); await quiz(p); const t = await text(p); assert(t.includes('今天的複習完成了') && t.includes('有 1 天做了複習'), '複習沒有完成'); await shot(p, 'daily-end')
     const s = await store(p); assert(Object.keys(s.daily).length === 1 && s.cards['k:あ'].d > 1 && s.cards['k:う'].d === 99999, '複習時間被打亂')
-    await click(p, '回首頁'); assert((await text(p)).includes('今天做完了') && !(await text(p)).includes('今天的每日複習'), '做完後首頁沒有變'); await shot(p, 'daily-done')
+    await click(p, '回首頁'); assert((await text(p)).includes('今天做完了') && (await now()).includes('上課'), '做完後首頁沒有變'); await shot(p, 'daily-done')
+    return ''
+  },
+  async 開口說() {
+    const fake = `window.SpeechRecognition=window.webkitSpeechRecognition=class{start(){setTimeout(()=>{const x=window.__say?.shift();if(x)this.onresult({results:[[{transcript:x}]]});else this.onerror({error:'no-speech'});this.onend()},80)}stop(){}abort(){}}`
+    const p = await open('speak', fake); await ready(p, '🗣'); await noOverflow(p, '開口說')
+    const said = await p.$eval('.card > .jp', e => { const c = e.cloneNode(true); c.querySelectorAll('rt').forEach(x => x.remove()); return c.textContent })
+    await p.evaluate(s => { window.__say = [s, 'まったく違う話です'] }, said)
+    await click(p, '🗣'); await p.waitForFunction(() => document.body.innerText.includes('聽懂了，說得很清楚'), { timeout: 30000, polling: 100 }); await shot(p, 'speak')
+    await click(p, '🗣'); await p.waitForFunction(() => document.body.innerText.includes('手機聽到：まったく'), { timeout: 5000, polling: 100 }); assert(!(await text(p)).includes('說得很清楚'), '亂說也算對')
+    await click(p, '🗣'); await wait(300); assert((await text(p)).includes('沒有聽到聲音'), '沒聲音時沒有說明')
+    for (let i = 0; i < 8; i++) await click(p, i < 7 ? '下一句' : '完成'); assert((await text(p)).includes('8 句都練完了'), '沒有結束')
+    const q = await open('speak', 'delete window.webkitSpeechRecognition;delete window.SpeechRecognition'); await wait(200); assert((await text(q)).includes('沒有語音辨識'), '不支援時沒有說明')
     return ''
   },
   async N4練習() {

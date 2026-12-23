@@ -60,7 +60,7 @@ if (await tap(/text="Wait"/, 2)) log('  關掉系統的沒有回應視窗')
 adb('install', '-r', apk)
 await start(); await wait(1500)
 log('網頁元件 ' + await js('navigator.userAgent.match(/Chrome\\/[\\d.]+/)[0]') + ' 防止螢幕關閉 ' + await js('!!navigator.wakeLock'))
-await test('首頁', async () => { shot('home'); assert((await text()).includes('開始上課'), '首頁不對') })
+await test('首頁', async () => { shot('home'); assert((await text()).includes('上課'), '首頁不對') })
 await test('先斷網,其他功能都要能用', async () => { sh('cmd', 'connectivity', 'airplane-mode', 'enable'); await wait(2000); assert(await js(`fetch('https://www.google.com/generate_204',{mode:'no-cors'}).then(()=>false,()=>true)`), '網路沒有斷') })
 await test('發音', async () => { await go('kana'); await js(`(()=>{const p=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){window.__a=this;return p.call(this)};document.querySelector('.cell').click()})()`); await until(() => js('window.__a?.currentTime>0.2'), '沒有聲音'); shot('kana') })
 await test('N3 單字課', async () => { await go('lesson/v3-1'); await until(async () => (await text()).includes('下一步'), '課程沒出現'); await click('下一步'); shot('n3') })
@@ -87,6 +87,19 @@ await test('錄音:會詢問麥克風,允許後錄得到', async () => {
   await until(async () => (await text()).includes('唸完了'), '沒有開始錄'); await wait(1000); await click('唸完了'); await until(async () => (await text()).includes('聽我唸的'), '沒有錄到')
 })
 await test('備份會叫出分享', async () => { await go('set'); assert(!(await text()).includes('開始下載'), '不該有下載區'); await js(`[...document.querySelectorAll('h2')].at(-1).scrollIntoView()`); await wait(500); shot('set'); await click('存成檔案'); await wait(3500); const t = top(); shot('share'); assert(/chooser|resolver/i.test(t), '沒有分享畫面 ' + t); sh('input', 'keyevent', '4'); await wait(1500) })
+await test('每天提醒:同意通知後會排時間,也跳得出來', async () => {
+  await go('set'); await click('晚上 8 點'); assert(await tap(/permission_allow_button"/), '沒有詢問通知'); await until(async () => (await text()).includes('設好了'), '沒有設好'); shot('remind-set')
+  assert(sh('dumpsys', 'alarm').includes('nihongo.REMIND'), '沒有排時間')
+  await click('先看看提醒'); await wait(1500); assert(sh('dumpsys', 'notification', '--noredact').includes('來複習一下吧'), '沒有跳出提醒'); sh('cmd', 'statusbar', 'expand-notifications'); await wait(1500); shot('remind'); sh('cmd', 'statusbar', 'collapse'); await wait(800)
+  await click('不提醒'); await wait(800); assert(!/nihongo\.REMIND/.test(sh('dumpsys', 'alarm').split('Past-due')[0].split('Alarm Stats')[0]) || await js(`window.Capacitor.Plugins.Reminder.get().then(r=>r.hour)`) === -1, '關不掉')
+})
+await test('自動備份:檔案在「文件」裡,內容讀得回來', async () => {
+  await js(`(()=>{const s=JSON.parse(localStorage['mama-nihongo']);s.done={h1:1};localStorage['mama-nihongo']=JSON.stringify(s)})()`); await js('setTimeout(()=>location.reload(),50)'); await wait(3500)
+  await until(() => js(`!!JSON.parse(localStorage['mama-backup']??'null')?.ok`), '沒有備份成功')
+  const D = '/sdcard/Documents/日文時光備份', f = sh('ls', D).trim().split(/\s+/); assert(f.length === 1 && /^日文時光-\d{4}-\d\d-\d\d\.json$/.test(f[0]), '檔名不對 ' + f)
+  assert(JSON.parse(sh('cat', D + '/' + f[0])).songs[0].title === '測試歌', '內容不對'); await go('set'); await js(`document.querySelector('.switch').scrollIntoView({block:'center'})`); await wait(400); shot('backup'); assert((await text()).includes('上次備份'), '沒有顯示'); return f[0]
+})
+await test('語音辨識', async () => { const r = await js(`window.Capacitor.Plugins.Hear.available().then(r=>r.ok)`); await go('speak'); await wait(800); shot('speak'); return r ? '有' : '這台模擬器沒有' }, false)
 await test('返回鍵:先回上一頁,在首頁才離開', async () => { await js(`location.hash=''`); await wait(600); await go('songs'); sh('input', 'keyevent', '4'); await wait(1500); assert(await js('location.hash.length<=1'), '沒有回首頁'); sh('input', 'keyevent', '4'); await wait(2000); assert(!top().includes(PKG), '沒有離開') })
 await test('關掉、清除瀏覽器資料、蓋過安裝後,紀錄都還在', async () => {
   await start(); const before = await js(`localStorage['mama-nihongo']`); assert(before?.includes('測試歌'), '一開始就沒有紀錄')

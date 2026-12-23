@@ -95,3 +95,8 @@ details.card:not([open]) { gap: 0 }
 .blank { border-bottom: 3px solid var(--acc); padding: 0 .3em; margin: 0 .15em; color: var(--acc) } .opt.on { background: var(--acc-soft); border-color: var(--acc) }
 .find { display: flex; gap: .5rem; align-items: center } .find input { min-width: 0; flex: 1; min-height: 3.2rem } .find .btn { flex: none } input[type='search']::-webkit-search-cancel-button { display: none }
 .heart { color: var(--warn); margin-left: .4em }
+/* 首頁照順序按的三個大按鈕 */
+.step { display: flex; align-items: center; gap: 1rem; width: 100%; min-height: 6.2rem; padding: 1rem 1.1rem; text-align: left; background: var(--card); border: 2px solid var(--line); border-radius: 22px } .step .grow { flex: 1; min-width: 0 }
+.step b { display: block; font-size: 1.4rem; color: var(--strong); line-height: 1.4 } .step .grow > span { color: var(--muted) } .step > i { flex: none; width: 2.8rem; height: 2.8rem; border-radius: 50%; display: grid; place-items: center; font: 700 1.3rem/1 system-ui, sans-serif; background: var(--acc-soft); color: var(--acc) }
+.step.now { background: var(--acc); border-color: var(--acc) } .step.now b, .step.now .grow > span { color: #fbf9f1 } .step.now > i { background: #fbf9f1 }
+[data-tight] .step { min-height: 5rem; padding: .7rem; gap: .7rem } [data-tight] .step > i { width: 2.2rem; height: 2.2rem }

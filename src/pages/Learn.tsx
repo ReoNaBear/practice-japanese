@@ -4,6 +4,8 @@ import { answer, dueKeys, finishLesson, get, practice, put, today, useStore, wea
 import { ORIGIN, romaji, surface, toHira } from '../lib/kana'
 import { playAll } from '../lib/audio'
 import { Bar, go, Head, Jp, Listen, Pitch, playItem, Record, Roma } from '../ui/bits'
+import { Speak } from '../ui/Speak'
+import { native } from '../lib/native'
 import { WritePad } from '../ui/WritePad'
 import { kanaQ, orderQ, overlap, playKana, Quiz, romaQ, shuffle, wordQ, writeQ, type Q } from '../ui/Quiz'
 
@@ -20,23 +22,26 @@ export function Home() {
   const h = new Date().getHours()
   const daily = canReview(s, d) && !(d in s.daily)
   const weeks = Math.ceil((all.length - count) / 3)
+  const steps: [string, string, string, boolean][] = [
+    ...(canReview(s, d) ? [['review', '每日複習', daily ? '從學過的內容出題，大約 5 分鐘' : `今天做完了${due > 0 ? `，還有 ${due} 個字可以練` : ''}`, daily] as [string, string, string, boolean]] : []),
+    next ? ['lesson/' + next.id, '上課', doneToday ? `今天上過了。下一課：${next.title}` : `${s.at?.id === next.id ? '接著上次繼續：' : ''}${next.title}`, !doneToday] : ['course', '看以前的課', '全部的課都上完了，恭喜！', false],
+    ['songs', '聽歌', '挑一首喜歡的，跟著唱', true],
+  ]
+  const now = steps.find(x => x[3])
   return <main>
     <Head title={`${h < 11 ? '早安' : h < 18 ? '午安' : '晚安'}，今天也慢慢來`} right={<button className="btn plain" onClick={() => go('set')}>設定</button>} />
-    <div className="card">
-      {daily ? <><h2>今天的每日複習</h2><p>題目都從你學過的內容裡出，大約 5 分鐘。</p><p className="muted small">忘記也沒關係，會再出現。</p><button className="btn main" onClick={() => go('review')}>開始複習</button></>
-        : next ? <><h2>{doneToday ? '今天的課上完了，很棒！' : '今天的課'}</h2><p>{doneToday ? '可以休息，也可以去聽一首歌。還想學的話，下一課是：' : ''}<b>{next.title}</b></p><p className="muted small">這階段的第 {all.indexOf(next) + 1} 課，大約 10 到 15 分鐘，中途離開也會記得位置。</p><button className={doneToday ? 'btn' : 'btn main'} onClick={() => go('lesson/' + next.id)}>{s.at?.id === next.id ? '接著上次繼續' : '開始上課'}</button></>
-        : <><h2>全部的課都上完了，恭喜！</h2><p>接下來每天複習一下，挑喜歡的歌慢慢看。</p></>}
-    </div>
-    {!daily && canReview(s, d) && <button className="item nav" onClick={() => go('review')}><span className="grow"><b>每日複習</b><br /><span className="muted small">今天做完了。{due > 0 ? `還有 ${due} 個字可以複習` : '想多練一輪也可以'}</span></span></button>}
-    {daily && next && <button className="item nav" onClick={() => go('lesson/' + next.id)}><span className="grow"><b>下一課：{next.title}</b><br /><span className="muted small">複習完再來上</span></span></button>}
-    {set && <button className="item nav" onClick={() => go('lesson/' + set.id)}><span className="grow"><b>新單字：{set.title}</b><br /><span className="muted small">N{ph.level} 主題單字，{set.n} 個字</span></span></button>}
-    <button className="item nav" onClick={() => go('more')}><span className="grow"><b>多練一點</b><br /><span className="muted small">聽力、常錯的字、認招牌、N4 模擬考</span></span></button>
-    <button className="item nav" onClick={() => go('songs')}><span className="grow"><b>聽歌學日文</b><br /><span className="muted small">歌王的歌、恰克與飛鳥、日本經典</span></span></button>
-    <div className="card">
+    {steps.map((x, i) => <button key={x[0]} className={'step ' + (x === now ? 'now' : '')} onClick={() => go(x[0])}><i aria-hidden>{x[3] ? i + 1 : '✓'}</i><span className="grow"><b>{x[1]}</b><span>{x[2]}</span></span></button>)}
+    {doneToday && !daily && <p className="note good">今天的進度完成了，很棒！想休息或聽歌都好。</p>}
+    {native && !Object.keys(s.done).length && !Object.keys(s.cards).length && <button className="btn plain" onClick={() => go('set')}>換了新手機？打開以前的備份</button>}
+    <details className="card"><summary>其他練習</summary><div className="opts">
+      {set && <button className="item nav" onClick={() => go('lesson/' + set.id)}><span className="grow"><b>新單字：{set.title}</b><br /><span className="muted small">N{ph.level} 主題單字，{set.n} 個字</span></span></button>}
+      <button className="item nav" onClick={() => go('speak')}><span className="grow"><b>開口說</b><br /><span className="muted small">說給手機聽，看它聽不聽得懂</span></span></button>
+      <button className="item nav" onClick={() => go('more')}><span className="grow"><b>多練一點</b><br /><span className="muted small">聽力、常錯的字、五十音小考、N4 模擬考</span></span></button></div></details>
+    <details className="card"><summary>我的進度</summary>
       <h2>第 {ph.n} 階段：{ph.name}</h2><p className="muted">{ph.goal}</p><Bar v={count / all.length} />
       <p>這個階段上完 {count} 課，共 {all.length} 課。學過 {Object.keys(s.cards).length} 個字，今天學了 {s.mins[d] ?? 0} 分鐘。</p>
       {next && <p className="muted small">一週上 3 課的話，再 {weeks} 週左右可以上完這個階段，其他天複習就好。</p>}
-    </div>
+    </details>
   </main>
 }
 
@@ -95,7 +100,7 @@ function LessonRun({ l }: { l: Lesson }) {
     {st.k === 'kana' && <div className="card center"><span lang="ja" className="huge">{st.ch}</span><h2 style={{ fontSize: '1.6rem' }}>{romaji(st.ch)}</h2><KanaListen ch={st.ch} />{ORIGIN[st.ch] && <p className="note">從漢字「{ORIGIN[st.ch]}」變來的</p>}</div>}
     {st.k === 'write' && <><h2>寫寫看「<span lang="ja">{st.ch}</span>」</h2><WritePad ch={st.ch} onDone={() => move(i + 1)} /></>}
     {st.k === 'group' && <div className="card"><h2>點點看，聽聲音</h2><div className="grid three">{st.chs.map(c => <button key={c} className="cell" style={{ minHeight: '6rem', fontSize: '2.2rem' }} onClick={() => playKana(c)}><span lang="ja">{c}</span><small>{romaji(c)}</small></button>)}</div></div>}
-    {(st.k === 'word' || st.k === 'sent') && <div className="card center"><p className="muted">{st.k === 'word' ? '單字' : '一句話'}，跟著唸唸看</p><Jp s={st.w.j} cls={st.k === 'word' ? 'jp big' : 'jp'} /><Roma s={st.w.j} sent={st.k === 'sent'} />{st.k === 'word' && <Pitch w={st.w} />}<h2 style={{ fontSize: '1.35rem' }}>{st.w.z}</h2><Listen w={st.w} /><Record key={i} w={st.w} /></div>}
+    {(st.k === 'word' || st.k === 'sent') && <div className="card center"><p className="muted">{st.k === 'word' ? '單字' : '一句話'}，跟著唸唸看</p><Jp s={st.w.j} cls={st.k === 'word' ? 'jp big' : 'jp'} /><Roma s={st.w.j} sent={st.k === 'sent'} />{st.k === 'word' && <Pitch w={st.w} />}<h2 style={{ fontSize: '1.35rem' }}>{st.w.z}</h2><Listen w={st.w} /><Record key={i} w={st.w} /><Speak key={'s' + i} w={st.w} /></div>}
     {st.k === 'quiz' ? <Quiz qs={qs} onAnswer={(k, ok) => { if (!ok) wrong.current.push(k) }} onDone={r => { finishLesson(l, wrong.current); setScore([r, qs.length]) }} />
       : <>{st.k !== 'write' && <button className="btn main" onClick={() => move(i + 1)}>{steps[i + 1].k === 'quiz' ? '來小試身手' : '下一步'}</button>}{i > 0 && <button className="btn plain" onClick={() => move(i - 1)}>上一步</button>}</>}
   </main>
@@ -121,7 +126,7 @@ function Role({ lines }: { lines: Line[] }) {
   return <div className="card" data-role={i}><h2>換你說說看</h2><Bar v={(i + 1) / lines.length} />
     <p className="muted">{me ? '輪到你了，這句日文怎麼說？' : `${whoName(x.who)}說：`}</p>
     <div className={`say ${me ? 'me' : 'other'}`}>{(!me || show) && <><Jp s={x.j} cls="jp mid" /><br /><Roma s={x.j} sent /></>}<h2>{x.z}</h2></div>
-    {me && <Record key={i} w={x} />}
+    {me && <Record key={i} w={x} />}{me && show && <Speak key={'s' + i} w={x} />}
     <div className="row">{me && !show ? <button className="btn grow" onClick={() => { setShow(true); playItem(x) }}>想好了，看答案</button> : <button className="btn plain" onClick={() => playItem(x)}>🔊 再聽一次</button>}
       {i + 1 < lines.length ? (!me || show) && <button className="btn grow" onClick={() => next(i + 1)}>下一句</button> : (!me || show) && <button className="btn plain" onClick={() => next(0)}>從頭再來</button>}</div></div>
 }
