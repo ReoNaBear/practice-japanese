@@ -107,9 +107,24 @@ function yen(n) {
 }
 const PRICES = [[100, 150, 180, 200, 280, 300, 350, 400, 480, 500, 580, 600, 650, 700, 780, 800, 850, 900, 980], [1000, 1080, 1200, 1300, 1500, 1680, 1800, 2000, 2300, 2600, 2980, 3000, 3300, 3600, 3800, 4500, 5000, 5800, 6300, 7600, 8000, 8800, 9800], [10000, 12000, 13800, 16000, 18000, 20000, 23000, 28000, 30000, 36000, 48000, 58000, 68000, 83000, 98000]]
 const prices = PRICES.map(g => g.map(n => ({ n, ...item(yen(n), `${n.toLocaleString('en-US')} 日圓`) })))
+// N4 練習(alt-readings.json 是同一個寫法的其他唸法,依 JMdict 整理,不能當錯的選項):填空、短文、聽對話。考試時才下載,不放進主程式
+const cloze = body('cloze').map(([kind, q, ans, x, y, w, z, why]) => { if (!why || !q.includes('___')) throw new Error('填空題格式不對:' + q); return { kind, q, ans, no: [x, y, w], z, why, a: speak(q.replace('___', ans)) } })
+const texts = []
+for (const l of lines('reading')) {
+  if (l.startsWith('# ')) { const [kind, title] = l.slice(2).split('|'); texts.push({ id: kind + (texts.filter(t => t.kind === kind).length + 1), kind, title, lines: [], no: [] }); continue }
+  const t = texts.at(-1), [j, z] = l.slice(2).split('|')
+  if (!z) throw new Error('缺中文:' + l)
+  if (l[0] === '-' || l[0] === '男' || l[0] === '女') t.lines.push({ who: l[0] === '-' ? '' : l[0], ...item(j, z, l[0] === '男') })
+  else if (l[0] === '?') t.q = item(j, z)
+  else if (l[0] === '+') t.ans = { j, z }
+  else if (l[0] === 'x') t.no.push({ j, z })
+  else throw new Error('看不懂這行:' + l)
+}
+for (const t of texts) if (!t.q || !t.ans || t.no.length !== 3) throw new Error('題目不完整:' + t.title)
+fs.writeFileSync('public/data/practice.json', JSON.stringify({ cloze, texts, alt: JSON.parse(fs.readFileSync('content/alt-readings.json', 'utf8')) }))
 // 資料檔的版本:內容有變,手機才會抓新的
 const ver = crypto.createHash('sha1')
-for (const f of ['public/data/zhdict.json', 'public/data/vocab/n5.json', 'public/data/vocab/n4.json', 'public/data/vocab/n3.json']) ver.update(fs.readFileSync(f))
+for (const f of ['public/data/zhdict.json', 'public/data/practice.json', 'public/data/vocab/n5.json', 'public/data/vocab/n4.json', 'public/data/vocab/n3.json']) ver.update(fs.readFileSync(f))
 const course = { ver: ver.digest('hex').slice(0, 8), signs, allergens, phrases, prices, vocab, stages, folk, songs, kanaAudio }
 fs.writeFileSync('src/data/course.json', JSON.stringify(course))
 fs.writeFileSync('content/audio-list.json', JSON.stringify(Object.fromEntries(audio), null, 0))

@@ -62,7 +62,9 @@ function rubyOf(sf: string, base: string, read: string, prevNum: boolean): strin
   }
   return align(sf, read)
 }
-const look = (s: string) => own.get(s)?.z ?? dict[s]
+/** 字典的第一個解釋不是歌裡的意思,換成常用的 */
+const BETTER: Record<string, string> = { 頃: '時候、那陣子', 身: '身體、自己', 重荷: '重擔、負擔', いたい: '想待在、想要一直…', すべて: '全部、一切', かまう: '介意、理會', 引き際: '該退場的時候', 命ずる: '命令' }
+const look = (s: string) => own.get(s)?.z ?? BETTER[s] ?? dict[s]
 
 export function analyzeLine(line: string, fix: Record<string, string> = {}): Piece[] {
   // 歌詞常寫成「運命(さだめ)」,括號裡的唸法直接採用

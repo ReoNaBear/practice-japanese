@@ -276,8 +276,8 @@ const flows = {
   // 手機把字型和螢幕都放大時
   async 手機放大() {
     const seed = `localStorage['mama-fs']='1.6';localStorage['mama-nihongo']=localStorage['mama-nihongo']??JSON.stringify({v:1,done:{h1:1},cards:{},set:{size:1,romaji:true},songs:[{id:'t1',title:'長い名前の歌でも大丈夫かな',artist:'歌手の名前',text:Array(9).fill('もっと違う季節に会いたかった').join('\\n'),fix:{}}]})`
-    for (const h of ['', 'course', 'kana', 'write/あ', 'songs', 'talk', 'notes', 'more', 'set', 'lesson/h11', 'my/t1']) {
-      const p = await open(h, seed, 320, 640); await wait(150); await noOverflow(p, '放大 ' + h)
+    for (const h of ['', 'course', 'kana', 'write/あ', 'songs', 'talk', 'notes', 'more', 'set', 'lesson/h11', 'n4', 'n4d/read', 'n4d/g', 'text/r3', 'text/l6', 'mock', 'my/t1']) {
+      const p = await open(h, seed, 320, 640); await wait(/^(n4|text|mock)/.test(h) ? 700 : 150); await noOverflow(p, '放大 ' + h)
       const cut = await p.$$eval('button,.btn,summary,h1,h2', es => es.filter(e => e.clientWidth && e.offsetParent && e.scrollWidth > e.clientWidth + 3).map(e => e.innerText.slice(0, 12)))
       assert(!cut.length, `放大 ${h} 字被切掉:${cut}`)
       if (h === 'songs') assert(await p.evaluate(() => document.documentElement.hasAttribute('data-tight')), '沒有換成省空間的排法')
@@ -296,6 +296,53 @@ const flows = {
     assert(t.includes('参加者') && t.includes('「測試節目」') && !t.includes('每一段的意思'), '節目版說明不對'); await noOverflow(p, '節目版歌詞'); await shot(p, 'show-song')
     assert(await p.$$eval('.line .tok', e => e.map(x => x.textContent).join('').indexOf('花') < e.map(x => x.textContent).join('').indexOf('春')), '順序不是節目版的')
     await click(p, '這首歌的其他版本'); await click(p, '本人'); await p.waitForFunction(() => location.hash === '#my/t1' && document.body.innerText.includes('節目版（1）'), { timeout: 5000, polling: 100 })
+    return ''
+  },
+  async N4練習() {
+    const p = await open('more'); await click(p, 'N4 練習'); await ready(p, '看漢字'); await noOverflow(p, 'N4'); await shot(p, 'n4')
+    for (const [t, a] of [['看漢字', 'n4-read'], ['看假名', 'n4-look'], ['文法填空', 'n4-g'], ['單字填空', 'n4-w']]) {
+      await click(p, t); await p.waitForSelector('[data-quiz]'); await noOverflow(p, t); await shot(p, a)
+      if (a === 'n4-read') assert(!(await p.$('.big ruby')) && !(await p.$('.big rt')), '看漢字題把唸法標出來了')
+      assert((await quiz(p, true)) === 11, t + ' 題數不對'); assert((await text(p)).includes('10 題裡第一次就答對 9 題'), t + ' 成績不對'); await click(p, '回上一頁'); await ready(p, '看漢字')
+    }
+    for (const [t, first, a] of [['看短文', '1．公園的規定', 'n4-text'], ['聽對話', '1．約在', 'n4-talk']]) {
+      await click(p, t); await click(p, first); await p.waitForSelector('[data-text]')
+      if (a === 'n4-talk') { assert(!(await text(p)).includes('人が'), '還沒答就看得到對話'); await click(p, '🔊 開始聽'); await wait(700); assert((await text(p)).includes('停止'), '對話沒有播放') }
+      await shot(p, a); await p.evaluate(() => { const m = document.querySelector('[data-text]'); [...m.querySelectorAll('.opt')].find(o => o.querySelector('.jp').cloneNode(true) && [...o.querySelectorAll('rt')].reduce((s, r) => s.replace(r.textContent, ''), o.textContent) === m.dataset.answer)?.click() })
+      await wait(80); assert((await text(p)).includes('答對了'), t + ' 答對沒有反應'); await noOverflow(p, t); await shot(p, a + '-done'); await click(p, '回 N4'); await ready(p, '看漢字')
+    }
+    assert((await text(p)).includes('（1/10）') && (await text(p)).includes('（1/12）'), '答對過沒有記住')
+    return ''
+  },
+  async 模擬考() {
+    const p = await open('mock'); await ready(p, '開始'); let n = 0
+    for (let s = 0; s < 3; s++) {
+      await click(p, '開始'); await wait(80); assert(await p.$('[role=timer]'), '沒有計時')
+      if (s === 2) { await click(p, '🔊 開始聽'); await wait(300); assert((await text(p)).includes('播放中'), '聽力沒有播放') }
+      await shot(p, 'mock' + s); await noOverflow(p, '模擬考')
+      for (let k = 0; k < 30; k++) {
+        const skip = s === 0 && k === 3
+        if (!skip) await p.evaluate(() => { const a = document.querySelector('[data-mock]').dataset.answer; [...document.querySelectorAll('.opt')].find(o => { const c = o.cloneNode(true); c.querySelectorAll('rt').forEach(r => r.remove()); return c.textContent === a }).click() })
+        n++; await wait(20)
+        const last = (await text(p)).includes('交卷'); await click(p, last ? '交卷' : '下一題'); if (last) break
+      }
+      if (s === 0) { assert((await text(p)).includes('還有 1 題沒有選'), '沒有提醒漏答'); await click(p, '直接交卷') }
+    }
+    const t = await text(p); assert(n === 43 && t.includes('答對 98%') && t.includes('沒答對的 1 題') && t.includes('這題沒有選'), '成績不對 ' + n + t.slice(0, 200)); await shot(p, 'mock-end'); await noOverflow(p, '模擬考結果')
+    const m = (await store(p)).mocks; assert(m.length === 1 && m[0].s[0][0] === 19, '模擬考沒有記錄')
+    return ''
+  },
+  async 找歌和最愛() {
+    const o = { id: 't1', title: '雪の華', artist: '本人', text: '白い花が静かに咲く\n青い空を見る\n海で友達と歌う\n春の風が吹く', fix: {} }, more = Array.from({ length: 9 }, (_, i) => ({ id: 'x' + i, title: '歌' + i, artist: '人', text: '山', fix: {} }))
+    const p = await open('songs', `if(!localStorage.seeded){localStorage.seeded=1;localStorage['mama-nihongo']=${JSON.stringify(JSON.stringify({ v: 1, done: {}, cards: {}, set: {}, songs: [o, ...more] }))}}`)
+    await p.type('.find input', 'ゆきのはな'); await wait(100); assert((await text(p)).includes('雪の華'), '用假名找不到'); await click(p, '清除')
+    await p.type('.find input', '友達と'); await wait(100); assert((await text(p)).includes('歌詞裡有「友達と」'), '用歌詞找不到'); await noOverflow(p, '找歌'); await shot(p, 'find')
+    await click(p, '雪の華'); await p.waitForSelector('.tok', { timeout: 40000 }); await click(p, '♡ 加到'); await shot(p, 'fav')
+    await click(p, '聽歌認字'); await shot(p, 'songquiz'); const n = await quiz(p); assert(n >= 4, '聽歌認字題數太少 ' + n); assert((await text(p)).includes('第一次就答對'), '沒有結果'); await click(p, '回到歌曲')
+    await click(p, '← 返回'); await wait(150); assert(await p.$eval('.find input', e => e.value) === '友達と', '回來時搜尋字不見了'); await click(p, '清除')
+    assert((await text(p)).includes('我的最愛（1）'), '最愛沒有出現'); await shot(p, 'favs'); await p.reload(); await p.waitForSelector('main'); assert((await store(p)).favs[0] === 'my/t1', '最愛沒有存')
+    await click(p, '雪の華'); await ready(p, '♥ 已經'); await click(p, '♥ 已經'); assert(!(await store(p)).favs.length, '最愛拿不掉')
+    await p.evaluate(() => { location.hash = 'song/' + 'x' }); await wait(80)
     return ''
   },
   async 全部下載後斷網() {

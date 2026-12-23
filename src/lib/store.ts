@@ -15,18 +15,22 @@ export type State = {
   exams: Record<number, number>
   at: { id: string; step: number } | null
   songs: MySong[]
+  /** 最愛的歌,記的是網址,例如 my/xxx */
+  favs: string[]
+  /** 模擬考紀錄:日期和各科答對、總題數 */
+  mocks: { d: number; s: [number, number][] }[]
   trip: { fav: string[]; allergy: string[]; hotel: string; sos: string; med: string }
   set: { size: number; romaji: boolean; lyRoma?: boolean; slow: boolean; rest: number }
 }
 const KEY = 'mama-nihongo'
-const fresh = (): State => ({ v: 1, done: {}, cards: {}, mins: {}, exams: {}, at: null, songs: [], trip: { fav: [], allergy: [], hotel: '', sos: '', med: '' }, set: { size: 1, romaji: true, slow: false, rest: 30 } })
+const fresh = (): State => ({ v: 1, done: {}, cards: {}, mins: {}, exams: {}, at: null, songs: [], favs: [], mocks: [], trip: { fav: [], allergy: [], hotel: '', sos: '', med: '' }, set: { size: 1, romaji: true, slow: false, rest: 30 } })
 
 export function readState(text: string | null): State {
   if (!text) return fresh()
   const o = JSON.parse(text)
   if (!o || o.v !== 1 || typeof o.done !== 'object' || typeof o.cards !== 'object') throw new Error('不是學習紀錄')
   const f = fresh()
-  return { ...f, ...o, songs: Array.isArray(o.songs) ? o.songs : [], trip: { ...f.trip, ...o.trip }, set: { ...f.set, ...o.set } }
+  return { ...f, ...o, songs: Array.isArray(o.songs) ? o.songs : [], favs: Array.isArray(o.favs) ? o.favs : [], mocks: Array.isArray(o.mocks) ? o.mocks : [], trip: { ...f.trip, ...o.trip }, set: { ...f.set, ...o.set } }
 }
 let state: State
 try { state = readState(globalThis.localStorage?.getItem(KEY) ?? null) } catch { state = fresh() }
@@ -37,6 +41,7 @@ export function put(p: Partial<State>) {
   try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* 空間不足時至少這次還能繼續用 */ }
   subs.forEach(f => f())
 }
+export const fav = (k: string) => put({ favs: state.favs.includes(k) ? state.favs.filter(x => x !== k) : [k, ...state.favs] })
 export const useStore = () => useSyncExternalStore(f => (subs.add(f), () => subs.delete(f)), get)
 
 /** 以當地時間計算的「第幾天」 */

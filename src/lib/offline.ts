@@ -1,5 +1,6 @@
 import { audioUrl } from './audio'
 import { allergens, folk, kanaAudio, lessons, phrases, prices, signs, songs, ver, type Lesson } from './course'
+import type { Cloze, Text } from './practice'
 
 const abs = (u: string) => new URL(u, document.baseURI).href
 export const dataUrl = (f: string) => abs(`./data/${f}?v=${ver}`)
@@ -13,9 +14,11 @@ export async function dropOldData() {
 }
 /** 全部要存進手機的檔案,依快取名稱分組 */
 async function wanted(): Promise<[string, string][]> {
-  const data = ['zhdict.json', 'vocab/n5.json', 'vocab/n4.json', 'vocab/n3.json'].map(dataUrl)
-  const sets = (await Promise.all(data.slice(1).map(async u => { const r = (await caches.match(u)) ?? (await fetch(u)); if (!r.ok) throw new Error('下載失敗'); return r.json() as Promise<Lesson[]> }))).flat()
-  const items = [...lessons.flatMap(l => [...l.words, ...l.sents, ...(l.talk ?? [])]), ...songs.flatMap(s => s.words), ...folk.flatMap(f => f.lines), ...sets.flatMap(s => s.words), ...signs, ...allergens, ...prices.flat(), ...Object.values(phrases)]
+  const data = ['zhdict.json', 'practice.json', 'vocab/n5.json', 'vocab/n4.json', 'vocab/n3.json'].map(dataUrl)
+  const load = async (u: string) => { const r = (await caches.match(u)) ?? (await fetch(u)); if (!r.ok) throw new Error('下載失敗'); return r.json() }
+  const pr = (await load(data[1])) as { cloze: Cloze[]; texts: Text[] }
+  const sets = (await Promise.all(data.slice(2).map(u => load(u) as Promise<Lesson[]>))).flat()
+  const items = [...lessons.flatMap(l => [...l.words, ...l.sents, ...(l.talk ?? [])]), ...songs.flatMap(s => s.words), ...folk.flatMap(f => f.lines), ...sets.flatMap(s => s.words), ...pr.cloze, ...pr.texts.flatMap(t => [...t.lines, t.q]), ...signs, ...allergens, ...prices.flat(), ...Object.values(phrases)]
   const ids = new Set([...items.map(w => w.a), ...Object.values(kanaAudio)].filter(Boolean))
   return [...data.map((u): [string, string] => ['mama-data', u]), ...DICT.map((d): [string, string] => ['mama-dict', abs(`./dict/${d}.bin`)]), ...[...ids].map((i): [string, string] => ['mama-audio', audioUrl(i)])]
 }

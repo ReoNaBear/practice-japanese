@@ -11,6 +11,10 @@ import { allergyLine } from './pages/Trip'
 import { tick } from './lib/rest'
 import { checkFree, checkStroke, type P } from './lib/strokes'
 import { analyzeLine, spoken, useTokenizer } from './lib/analyze'
+import { kanaOf, kanjiWords } from './lib/kanji'
+import { allSongs, findSongs } from './lib/find'
+import { lookQ, mock, readQ, score, type Pack } from './lib/practice'
+import { packQs, shortZh, songQs } from './lib/songquiz'
 import { type Lesson, allergens, prices, signs, phrases, kanaAudio, lessons, songs, folk, stages, strokes } from './lib/course'
 
 describe('假名', () => {
@@ -31,6 +35,51 @@ describe('假名', () => {
   })
 })
 const sets: Lesson[] = [5, 4, 3].flatMap(n => JSON.parse(fs.readFileSync(`public/data/vocab/n${n}.json`, 'utf8')))
+const pr = JSON.parse(fs.readFileSync('public/data/practice.json', 'utf8')) as Omit<Pack, 'words'>
+const pack: Pack = { ...pr, words: kanjiWords(sets.filter(l => /^v[45]/.test(l.id)).flatMap(l => l.words)) }
+describe('N4 練習', () => {
+  it('填空和短文的題目完整,漢字都有標唸法,聲音都在', () => {
+    const bare = (j: string) => /[一-龯々]/.test(j.replace(/[一-龯々ヶ]+\[[^\]]+\]/g, ''))
+    for (const c of pr.cloze) {
+      expect(c.q.split('___'), c.q).toHaveLength(2); expect(new Set([c.ans, ...c.no]).size, c.q).toBe(4)
+      expect([c.q, c.ans, ...c.no].some(bare), c.q).toBe(false); expect(c.why.length).toBeGreaterThan(4); expect(fs.existsSync(`public/audio/${c.a}.mp3`), c.q).toBe(true)
+    }
+    for (const t of pr.texts) {
+      expect(new Set([t.ans, ...t.no].map(x => x.j)).size, t.title).toBe(4); expect([...t.lines, t.q, t.ans, ...t.no].some(x => bare(x.j)), t.title).toBe(false)
+      for (const x of [...t.lines, t.q]) expect(fs.existsSync(`public/audio/${x.a}.mp3`), x.j).toBe(true)
+    }
+    expect(new Set(pr.texts.map(t => t.id)).size).toBe(pr.texts.length)
+  })
+  it('漢字題都有四個選項,錯的唸法不會剛好也是對的', () => {
+    const all = new Map<string, Set<string>>()
+    for (const w of pack.words) all.set(surface(w.j), (all.get(surface(w.j)) ?? new Set()).add(kanaOf(w.j)))
+    for (const w of pack.words) {
+      const r = readQ(w, pack.words, pack.alt), l = lookQ(w, pack.words)
+      expect(new Set([r.ans, ...r.pool]).size, w.j).toBe(4); expect(new Set([l.ans, ...l.pool]).size, w.j).toBe(4)
+      for (const x of r.pool) expect(all.get(surface(w.j))!.has(x) || (pack.alt[surface(w.j)] ?? []).includes(x), w.j + ' ' + x).toBe(false)
+    }
+  })
+  it('模擬考三科的題數和計分', () => {
+    const qs = mock(pack), all = score(qs, qs.map(q => q.ans))
+    expect(all).toEqual([[20, 20], [17, 17], [6, 6]]); expect(score(qs, [])).toEqual([[0, 20], [0, 17], [0, 6]])
+    for (const q of qs) expect(q.opts.filter(o => o === q.ans), q.q.key).toHaveLength(1)
+  })
+})
+describe('找歌和聽歌認字', () => {
+  const st = readState(JSON.stringify({ v: 1, done: {}, cards: {}, songs: [{ id: 'a', title: '雪の華', artist: '中島美嘉', text: '花びらが舞う', fix: {} }, { id: 'show-b', title: '雪の華', artist: 'SHU', text: '花びらが舞う', fix: {}, show: '節目' }], favs: ['my/a'] }))
+  const hit = (q: string) => findSongs(allSongs(st), q)
+  it('歌名、假名、台灣漢字、羅馬拼音、歌詞都找得到', () => {
+    for (const q of ['雪の華', 'ゆきのはな', 'ユキノ', 'yukinohana', '中島']) expect(hit(q).name.map(x => x.to), q).toContain('my/a')
+    expect(hit('雪の華').name.map(x => x.to)).toContain('my/show-b')
+    expect(hit('櫻').name.length).toBeGreaterThan(0); expect(hit('櫻').name).toEqual(hit('桜').name)
+    expect(hit('花びら').words.map(x => x.to)).toEqual(['my/a', 'my/show-b'])
+    expect(hit(' ').name).toEqual([]); expect(hit('找不到這首').name).toEqual([])
+  })
+  it('更新歌曲檔不會弄丟最愛', () => {
+    expect(mergeSongs(st.songs, [{ ...st.songs[0], id: 'pack-x', text: '花びらが舞い散る' }]).songs[0].id).toBe('a'); expect(st.favs).toEqual(['my/a'])
+    expect(readState('{"v":1,"done":{},"cards":{}}').favs).toEqual([])
+  })
+})
 describe('課程內容', () => {
   it('五十音課的例字只用已經教過的假名', () => {
     for (const st of stages.slice(0, 2)) {
@@ -39,8 +88,8 @@ describe('課程內容', () => {
     }
   })
   it('每一課都有內容,編號不重複', () => {
-    expect(lessons).toHaveLength(160)
-    expect(new Set(lessons.map(l => l.id)).size).toBe(160)
+    expect(lessons).toHaveLength(179)
+    expect(new Set(lessons.map(l => l.id)).size).toBe(179)
     for (const l of lessons) { expect(l.tip.length).toBeGreaterThan(8); expect(l.words.length + (l.talk?.length ?? 0)).toBeGreaterThan(1) }
   })
   it('每個漢字都有標唸法、每段語音都存在', () => {
@@ -202,5 +251,15 @@ describe('歌詞解析', () => {
   it('括號標音、自己改的唸法都會採用', () => {
     expect(kn('二人の運命(さだめ)')).toBe('ふたりのさだめ')
     expect(kn('瞬間を', { 瞬間: 'とき' })).toBe('ときを')
+  })
+  it('聽歌認字:答案只有一個,解釋不會太長', () => {
+    expect(shortZh('〈藝〉快動作(用慢速度拍攝)；加速')).toBe('快動作')
+    const ls = ['白い花が静かに咲く', '青い空を見る', '海で友達と歌う', '春の風が吹く'].map(l => analyzeLine(l)), seen = new Set<string>()
+    for (let i = 0; i < 20; i++) for (const q of songQs(ls, {}, true)) {
+      seen.add(q.type); const ans = q.ans ?? (q.type === 'say' ? q.item!.j : q.item!.z)
+      expect(q.pool.length).toBeGreaterThan(2); expect(q.pool).not.toContain(ans); if (q.blank) expect(q.blank.replace('___', q.ans!).replace(/\[[^\]]*\]/g, '')).toBe(ls.map(l => l.map(p => p.sf).join('')).find(s => s === surface(q.blank!.replace('___', q.ans!))))
+    }
+    expect([...seen].sort()).toEqual(['fill', 'hear', 'mean', 'say']); expect(songQs([analyzeLine('花')], {}, true)).toEqual([])
+    for (const s of songs) for (const q of packQs(s.words)) expect(new Set(q.pool).size, s.title).toBeGreaterThan(2)
   })
 })

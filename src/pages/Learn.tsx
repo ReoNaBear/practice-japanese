@@ -28,7 +28,7 @@ export function Home() {
     </div>
     {due > 0 && next && <button className="item nav" onClick={() => go('lesson/' + next.id)}><span className="grow"><b>下一課：{next.title}</b><br /><span className="muted small">複習完再來上</span></span></button>}
     {set && <button className="item nav" onClick={() => go('lesson/' + set.id)}><span className="grow"><b>新單字：{set.title}</b><br /><span className="muted small">N{ph.level} 主題單字，{set.n} 個字</span></span></button>}
-    <button className="item nav" onClick={() => go('more')}><span className="grow"><b>多練一點</b><br /><span className="muted small">聽力、常錯的字、聽價錢、認招牌</span></span></button>
+    <button className="item nav" onClick={() => go('more')}><span className="grow"><b>多練一點</b><br /><span className="muted small">聽力、常錯的字、認招牌、N4 模擬考</span></span></button>
     <button className="item nav" onClick={() => go('songs')}><span className="grow"><b>聽歌學日文</b><br /><span className="muted small">歌王的歌、恰克與飛鳥、日本經典</span></span></button>
     <div className="card">
       <h2>第 {ph.n} 階段：{ph.name}</h2><p className="muted">{ph.goal}</p><Bar v={count / all.length} />
@@ -45,6 +45,7 @@ export function Course() {
       <summary>{st.title}（{n}/{st.lessons.length}）</summary><p className="muted">{st.goal}</p>
       <div className="opts">{st.lessons.map((l, k) => <button key={l.id} className={'item nav ' + (l === next ? 'next' : '')} onClick={() => go('lesson/' + l.id)}><span className="grow">{k + 1}．{l.title}</span>{l.id in s.done ? <span className="tag">學過了</span> : l === next && <span className="tag">下一課</span>}</button>)}</div></details> })}
       {p.level && <details className="card"><summary>N{p.level} 主題單字（{vocab[p.level].filter(v => v.id in s.done).length}/{vocab[p.level].length}）</summary><p className="muted">一組大約十個字，一天一組剛剛好。</p><div className="opts">{vocab[p.level].map((v, k) => <button key={v.id} className="item nav" onClick={() => go('lesson/' + v.id)}><span className="grow">{k + 1}．{v.title}</span>{v.id in s.done && <span className="tag">學過了</span>}</button>)}</div></details>}
+      {p.level === 4 && <button className="item nav" onClick={() => go('n4')}><span className="grow"><b>N4 練習和模擬考</b><br /><span className="muted small">漢字、文法填空、短文、聽對話</span></span></button>}
       <button className="item nav" onClick={() => go('exam/' + p.n)}><span className="grow"><b>第 {p.n} 階段小考</b><br /><span className="muted small">{s.exams[p.n] === undefined ? '20 題，看看學得怎麼樣' : `最好的一次：${s.exams[p.n]} 分`}</span></span></button>
     </section>)}
   </main>
