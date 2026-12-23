@@ -8,8 +8,8 @@ export type Stage = { id: string; title: string; goal: string; lessons: Lesson[]
 export type Song = { id: string; title: string; read: string; artist: string; group: string; note: string; words: Item[] }
 export type Folk = { id: string; title: string; read: string; by: string; note: string; lines: Item[] }
 export type Sign = Item & { kind: string; sub: string; more: string }
-const c = raw as unknown as { ver: string; signs: Sign[]; allergens: Item[]; illness: Item[]; trips: { title: string; tips: string[]; sents: Item[] }[]; phrases: Record<'hotel' | 'sos' | 'med' | 'medpal', Item>; prices: (Item & { n: number })[][]; stages: Stage[]; songs: Song[]; folk: Folk[]; kanaAudio: Record<string, string>; vocab: Record<string, { id: string; title: string; n: number }[]> }
-export const { stages, songs, folk, kanaAudio, vocab, ver, signs, allergens, illness, trips, phrases, prices } = c
+const c = raw as unknown as { ver: string; signs: Sign[]; allergens: Item[]; illness: Item[]; foods: Item[]; needs: (Item & { t: string })[]; trips: { title: string; tips: string[]; sents: Item[] }[]; phrases: Record<'hotel' | 'sos' | 'med' | 'medpal' | 'tour' | 'meet' | 'insure' | 'flight' | 'drug', Item>; prices: (Item & { n: number })[][]; stages: Stage[]; songs: Song[]; folk: Folk[]; kanaAudio: Record<string, string>; vocab: Record<string, { id: string; title: string; n: number }[]> }
+export const { stages, songs, folk, kanaAudio, vocab, ver, signs, allergens, illness, foods, needs, trips, phrases, prices } = c
 export const strokes = strokesRaw as Record<string, string[]>
 export const lessons = stages.flatMap(s => s.lessons)
 export const stageOf = (id: string) => stages.find(s => s.lessons.some(l => l.id === id))!

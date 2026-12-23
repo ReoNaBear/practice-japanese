@@ -97,8 +97,11 @@ for (const l of lines('trip')) {
   else { const [j, z] = l.split('|'); if (!z) throw new Error('缺中文:' + l); trips.at(-1).sents.push(item(j, z)) }
 }
 const illness = body('illness').map(([j, z]) => item(j, z))
+const needs = body('needs').map(([j, t, z]) => ({ ...item(j, z), t }))
+const foods = body('foods').map(([j, z]) => item(j, z))
 const allergens = body('allergens').map(([j, z]) => item(j, z))
-const phrases = Object.fromEntries([['hotel', 'ここへ 行[い]って ください。', '請載我到這裡。'], ['sos', 'この 番号[ばんごう]に 電話[でんわ]して ください。', '請打這個電話。'], ['med', 'この 薬[くすり]を 飲[の]んで います。', '我正在吃這些藥。'], ['medpal', 'この 人[ひと]は この 薬[くすり]を 飲[の]んで います。', '這個人正在吃這些藥。']].map(([k, j, z]) => [k, item(j, z)]))
+const phrases = Object.fromEntries([['hotel', 'ここへ 行[い]って ください。', '請載我到這裡。'], ['sos', 'この 番号[ばんごう]に 電話[でんわ]して ください。', '請打這個電話。'], ['med', 'この 薬[くすり]を 飲[の]んで います。', '我正在吃這些藥。'], ['medpal', 'この 人[ひと]は この 薬[くすり]を 飲[の]んで います。', '這個人正在吃這些藥。'],
+  ['tour', 'ツアーの グループと はぐれました。 この 番号[ばんごう]に 電話[でんわ]して ください。', '我和旅行團走散了，請打這個電話。'], ['meet', 'ここに 行[い]きたいです。', '我想去這裡。'], ['insure', 'この 保険[ほけん]に 入[はい]って います。', '我有保這個保險。'], ['flight', 'この 飛行機[ひこうき]に 乗[の]ります。', '我要搭這班飛機。'], ['drug', 'この 薬[くすり]に アレルギーが あります。', '對這些藥過敏。']].map(([k, j, z]) => [k, item(j, z)]))
 /** 金額的唸法,百和千有變音:300 さんびゃく、800 はっぴゃく、3000 さんぜん */
 function yen(n) {
   const K = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'], R = ['', 'いち', 'に', 'さん', 'よん', 'ご', 'ろく', 'なな', 'はち', 'きゅう']
@@ -133,7 +136,7 @@ fs.writeFileSync('public/data/practice.json', JSON.stringify({ cloze, texts, alt
 // 資料檔的版本:內容有變,手機才會抓新的
 const ver = crypto.createHash('sha1')
 for (const f of ['public/data/zhdict.json', 'public/data/practice.json', 'public/data/vocab/n5.json', 'public/data/vocab/n4.json', 'public/data/vocab/n3.json']) ver.update(fs.readFileSync(f))
-const course = { ver: ver.digest('hex').slice(0, 8), signs, allergens, illness, trips, phrases, prices, vocab, stages, folk, songs, kanaAudio }
+const course = { ver: ver.digest('hex').slice(0, 8), signs, allergens, illness, needs, foods, trips, phrases, prices, vocab, stages, folk, songs, kanaAudio }
 fs.writeFileSync('src/data/course.json', JSON.stringify(course))
 fs.writeFileSync('content/audio-list.json', JSON.stringify(Object.fromEntries(audio), null, 0))
 const n = stages.map(s => `${s.title} ${s.lessons.length} 課`).join('、')

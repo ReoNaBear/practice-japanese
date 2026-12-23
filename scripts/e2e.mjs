@@ -42,6 +42,7 @@ const click = async (p, t) => {
   await wait(60)
 }
 const ready = (p, t) => p.waitForFunction(t => [...document.querySelectorAll('button')].some(x => x.innerText.startsWith(t)), { timeout: 10000, polling: 200 }, t)
+const unfold = (p, id) => p.$eval(`[data-note=${id}]`, e => { e.open = true })
 const noOverflow = async (p, n) => assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), n + ' 橫向超出畫面')
 
 async function quiz(p, missFirst) {
@@ -214,9 +215,9 @@ const flows = {
   },
   async 小抄() {
     const p = await open('notes')
-    await click(p, '蛋'); await click(p, '花生'); assert((await text(p)).includes('我對蛋、花生過敏'), '過敏句子不對')
-    await p.type('textarea[aria-label^=飯店]', 'テストホテル\n東京都1-2-3'); await p.click('h1'); await wait(100)
-    await click(p, '放大給對方看'); await wait(100); assert((await text(p)).includes('東京都1-2-3'), '地址沒出現'); await shot(p, 'note-big')
+    await shot(p, 'note-top'); await unfold(p, 'allergy'); await click(p, '蛋'); await click(p, '花生'); assert((await text(p)).includes('我對蛋、花生過敏'), '過敏句子不對')
+    await unfold(p, 'hotel'); await p.type('textarea[aria-label^=飯店]', 'テストホテル\n東京都1-2-3'); await p.click('h1'); await wait(100)
+    await click(p, '拿給司機看'); await wait(100); assert((await text(p)).includes('東京都1-2-3'), '地址沒出現'); await shot(p, 'note-big')
     await p.goto(URL0 + '#talk'); await p.waitForFunction(() => document.querySelector('details'))
     await p.evaluate(() => { document.querySelectorAll('details')[1].open = true; document.querySelectorAll('details')[1].querySelector('.item').click() })
     await wait(100); await click(p, '☆ 放進我的小抄')
@@ -224,6 +225,20 @@ const flows = {
     const s = (await store(p)).trip; assert(s.fav.length === 1 && s.allergy.length === 2 && s.hotel.includes('東京都'), '小抄沒存 ' + JSON.stringify(s))
     assert(!(await text(p)).includes('就會出現在這裡。\n在日本'), '收藏沒出現')
     return ''
+  },
+  async 醫療卡() {
+    const old = `localStorage['mama-nihongo']=localStorage['mama-nihongo']??JSON.stringify({v:1,done:{},cards:{},trip:{fav:[],allergy:[],hotel:'舊飯店',sos:'',med:'',sick:[],pal:{allergy:[],sick:[],med:'舊的藥'},rate:0.2,pack:[]}})`
+    const p = await open('notes', old); assert((await store(p)).trip.hotel === '舊飯店', '舊小抄不見了')
+    const fill = async (id, sel, v) => { await unfold(p, id); await p.type(sel, v); await p.click('h1'); await wait(60) }
+    await fill('tour', '[data-note=tour] textarea', '領隊 王小姐 090-1234-5678\n5 號車 2026-12-30'); assert(await p.$$eval('[data-note=tour] a', e => e.map(x => x.getAttribute('href')).join()) === 'tel:09012345678', '領隊電話按鈕不對')
+    await fill('sos', '[data-note=sos] textarea', '女兒 +886 912-345-678')
+    await unfold(p, 'who'); await p.type('[data-note=who] input', 'WANG MEI'); await click(p, 'AB'); await unfold(p, 'sick'); await click(p, '高血壓'); await unfold(p, 'need'); await click(p, '有假牙'); await unfold(p, 'food'); await click(p, '牛肉'); await unfold(p, 'drug')
+    await p.type('[data-note=drug] textarea', 'Penicillin'); await p.click('h1'); await wait(60); assert((await text(p)).includes('我不能吃牛肉'), '不吃的東西句子不對'); await noOverflow(p, '小抄全打開')
+    await click(p, '打開醫療卡'); await wait(100); const t = await p.$eval('[data-show]', e => e.innerText)
+    for (const x of ['WANG MEI', 'AB型', '高血壓', '有戴假牙', 'Penicillin', '+886 912-345-678']) assert(t.includes(x), '醫療卡少了 ' + x)
+    assert(!t.includes('舊的藥'), '混到另一個人的資料'); await noOverflow(p, '醫療卡'); await shot(p, 'medcard'); await p.click('[data-show] .head .btn'); await wait(100)
+    await click(p, '一起去的人'); await wait(50); await click(p, '打開醫療卡'); await wait(100); const u = await p.$eval('[data-show]', e => e.innerText); assert(u.includes('舊的藥') && !u.includes('WANG MEI') && !u.includes('高血壓'), '一起去的人醫療卡不對')
+    await p.evaluate(() => { location.hash = 'sos' }); await wait(150); await click(p, '走散了，請對方打給領隊'); await wait(100); assert((await text(p)).includes('王小姐'), '緊急頁沒有領隊'); return ''
   },
   async 旅行() {
     const p = await open('talk'); await noOverflow(p, '旅行'); await shot(p, 'trip')
@@ -233,7 +248,7 @@ const flows = {
     await p.evaluate(() => { location.hash = 'sos' }); await wait(150); assert(await p.$$eval('a[href^=tel]', e => e.map(x => x.getAttribute('href')).join()) === 'tel:119,tel:110,tel:05038162787,tel:08010097179', '電話不對'); await noOverflow(p, '緊急'); await shot(p, 'sos')
     await p.evaluate(() => { location.hash = 'money' }); await wait(150); await p.type('input', '1500'); assert((await text(p)).includes('大約 300 元台幣'), '換算不對'); await p.$$eval('input', e => e[1].focus()); await p.keyboard.down('Control'); await p.keyboard.press('a'); await p.keyboard.up('Control'); await p.keyboard.type('0.21'); assert((await text(p)).includes('大約 315 元台幣'), '改匯率沒有用'); await shot(p, 'money')
     await p.evaluate(() => { location.hash = 'pack' }); await wait(150); await click(p, '護照'); await wait(50); assert((await store(p)).trip.pack[0] === '護照' && (await text(p)).includes('已經好了 1 樣'), '打勾沒存'); await shot(p, 'pack')
-    await p.evaluate(() => { location.hash = 'notes' }); await wait(150); await click(p, '高血壓'); await click(p, '一起去的人'); await click(p, '糖尿病'); await click(p, '花生'); assert((await text(p)).includes('這個人有糖尿病') && (await text(p)).includes('這個人對花生過敏'), '一起去的人句子不對'); await shot(p, 'notes2')
+    await p.evaluate(() => { location.hash = 'notes' }); await wait(150); await unfold(p, 'sick'); await click(p, '高血壓'); await click(p, '一起去的人'); await unfold(p, 'sick'); await unfold(p, 'allergy'); await click(p, '糖尿病'); await click(p, '花生'); assert((await text(p)).includes('這個人有糖尿病') && (await text(p)).includes('這個人對花生過敏'), '一起去的人句子不對'); await shot(p, 'notes2')
     const t = (await store(p)).trip; assert(t.sick.length === 1 && t.pal.sick[0].startsWith('糖尿病') && t.pal.allergy.length === 1 && !t.allergy.length, '兩個人的資料混在一起'); return ''
   },
   async 跟唱() {
@@ -289,6 +304,7 @@ const flows = {
     const seed = `localStorage['mama-fs']='1.6';localStorage['mama-nihongo']=localStorage['mama-nihongo']??JSON.stringify({v:1,done:{h1:1},cards:{},set:{size:1,romaji:true},songs:[{id:'t1',title:'長い名前の歌でも大丈夫かな',artist:'歌手の名前',text:Array(9).fill('もっと違う季節に会いたかった').join('\\n'),fix:{}}]})`
     for (const h of ['', 'course', 'kana', 'write/あ', 'songs', 'talk', 'notes', 'sos', 'money', 'pack', 'more', 'set', 'lesson/h11', 'kanatest', 'review', 'speak', 'n4', 'n4d/read', 'n4d/g', 'text/r3', 'text/l6', 'mock', 'my/t1']) {
       const p = await open(h, seed, 320, 640); await wait(/^(n4|text|mock)/.test(h) ? 700 : 150); await noOverflow(p, '放大 ' + h)
+      if (h === 'notes') { await p.$$eval('details', e => e.forEach(x => { x.open = true })); await wait(50); await noOverflow(p, '放大 小抄打開') }
       const cut = await p.$$eval('button,.btn,summary,h1,h2', es => es.filter(e => e.clientWidth && e.offsetParent && e.scrollWidth > e.clientWidth + 3).map(e => e.innerText.slice(0, 12)))
       assert(!cut.length, `放大 ${h} 字被切掉:${cut}`)
       if (h === 'songs') assert(await p.evaluate(() => document.documentElement.hasAttribute('data-tight')), '沒有換成省空間的排法')

@@ -103,3 +103,4 @@ details.card:not([open]) { gap: 0 }
 /* 旅行 */
 main[hidden] { display: none } .item .grow { overflow-wrap: anywhere } .item.urgent { background: var(--warn-soft); border: 2px solid var(--warn) } .item.urgent b { font-size: 1.2rem; color: var(--strong) } a.item { color: inherit; text-decoration: none }
 .check i { flex: none; width: 2rem; height: 2rem; border: 2px solid var(--line); border-radius: 9px; display: grid; place-items: center; font: 700 1.2rem/1 system-ui, sans-serif; color: var(--card) } .check.on i { background: var(--acc); border-color: var(--acc) }
+.medrow { border-bottom: 1px solid var(--soft); padding-bottom: .6rem } .medrow ul { margin: 0; padding-left: 1.3rem } .medrow b { font-size: 1.2rem; color: var(--strong) }

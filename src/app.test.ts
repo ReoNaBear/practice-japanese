@@ -10,7 +10,7 @@ import { canReview, dailyQs, week } from './pages/Learn'
 import { kanaPool, kanaTest } from './pages/Kana'
 import { priceQs } from './pages/More'
 import { judge, kanjiNum } from './lib/speech'
-import { allergyLine, sickLine } from './pages/Trip'
+import { allergyLine, foodLine, phonesIn, sickLine } from './pages/Trip'
 import { tick } from './lib/rest'
 import { checkFree, checkStroke, type P } from './lib/strokes'
 import { analyzeLine, spoken, useTokenizer } from './lib/analyze'
@@ -18,8 +18,9 @@ import { kanaOf, kanjiWords } from './lib/kanji'
 import { allSongs, findSongs } from './lib/find'
 import { lookQ, mock, readQ, score, type Pack } from './lib/practice'
 import { packQs, shortZh, songQs } from './lib/songquiz'
-import { type Lesson, illness, trips, allergens, prices, signs, phrases, kanaAudio, lessons, songs, folk, stages, strokes } from './lib/course'
+import { type Lesson, illness, foods, needs, trips, allergens, prices, signs, phrases, kanaAudio, lessons, songs, folk, stages, strokes } from './lib/course'
 
+const mp3 = new Set(fs.readdirSync('public/audio'))
 describe('假名', () => {
   it('羅馬拼音', () => {
     expect(romaji('切[きっ]符[ぷ]')).toBe('kippu')
@@ -45,11 +46,11 @@ describe('N4 練習', () => {
     const bare = (j: string) => /[一-龯々]/.test(j.replace(/[一-龯々ヶ]+\[[^\]]+\]/g, ''))
     for (const c of pr.cloze) {
       expect(c.q.split('___'), c.q).toHaveLength(2); expect(new Set([c.ans, ...c.no]).size, c.q).toBe(4)
-      expect([c.q, c.ans, ...c.no].some(bare), c.q).toBe(false); expect(c.why.length).toBeGreaterThan(4); expect(fs.existsSync(`public/audio/${c.a}.mp3`), c.q).toBe(true)
+      expect([c.q, c.ans, ...c.no].some(bare), c.q).toBe(false); expect(c.why.length).toBeGreaterThan(4); expect(mp3.has(`${c.a}.mp3`), c.q).toBe(true)
     }
     for (const t of pr.texts) {
       expect(new Set([t.ans, ...t.no].map(x => x.j)).size, t.title).toBe(4); expect([...t.lines, t.q, t.ans, ...t.no].some(x => bare(x.j)), t.title).toBe(false)
-      for (const x of [...t.lines, t.q]) expect(fs.existsSync(`public/audio/${x.a}.mp3`), x.j).toBe(true)
+      for (const x of [...t.lines, t.q]) expect(mp3.has(`${x.a}.mp3`), x.j).toBe(true)
     }
     expect(new Set(pr.texts.map(t => t.id)).size).toBe(pr.texts.length)
   })
@@ -122,9 +123,9 @@ describe('課程內容', () => {
   it('每個漢字都有標唸法、每段語音都存在', () => {
     for (const w of [...lessons.flatMap(l => [...l.words, ...l.sents]), ...songs.flatMap(s => s.words), ...folk.flatMap(f => f.lines), ...lessons.flatMap(l => l.talk ?? []), ...sets.flatMap(s => s.words), ...signs, ...allergens, ...prices.flat(), ...Object.values(phrases)]) {
       expect(reading(w.j), w.j).not.toMatch(/[一-龯\[\]]/)
-      expect(fs.existsSync(`public/audio/${w.a}.mp3`), w.j).toBe(true)
+      expect(mp3.has(`${w.a}.mp3`), w.j).toBe(true)
     }
-    for (const id of Object.values(kanaAudio)) expect(fs.existsSync(`public/audio/${id}.mp3`)).toBe(true)
+    for (const id of Object.values(kanaAudio)) expect(mp3.has(`${id}.mp3`)).toBe(true)
   })
   it('單字假名齊全、筆順齊全', () => {
     const one = stages.slice(0, 2).flatMap(s => s.lessons.flatMap(l => l.kana!)).filter(k => k.length === 1)
@@ -158,9 +159,17 @@ describe('常錯的字', () => {
   })
   it('旅行句子都有標唸法、中文和聲音', () => {
     expect(trips.flatMap(t => t.sents).length).toBeGreaterThan(130); expect(new Set(trips.map(t => t.title)).size).toBe(trips.length)
-    for (const s of trips.flatMap(t => t.sents)) { expect(/[一-龯々]/.test(reading(s.j)), s.j).toBe(false); expect(s.z.length).toBeGreaterThan(1); expect(fs.existsSync(`public/audio/${s.a}.mp3`), s.j).toBe(true) }
+    for (const s of trips.flatMap(t => t.sents)) { expect(/[一-龯々]/.test(reading(s.j)), s.j).toBe(false); expect(s.z.length).toBeGreaterThan(1); expect(mp3.has(`${s.a}.mp3`), s.j).toBe(true) }
     expect(surface(sickLine(illness.slice(0, 2).map(x => x.j)).j)).toBe('私は高血圧と糖尿病があります。'); expect(sickLine([illness[2].j], true).z).toBe('這個人有心臟病。')
     expect(readState('{"v":1,"done":{},"cards":{},"trip":{"fav":[],"hotel":"舊"}}').trip).toMatchObject({ hotel: '舊', sick: [], pal: { med: '' }, rate: 0.2 })
+  })
+  it('小抄:找得到電話,選項都有聲音,舊資料補得上', () => {
+    expect(phonesIn('王小姐 ０９０-1234-5678\n5 號車 2026-12-30 15:30')).toEqual(['090-1234-5678'])
+    expect(phonesIn('女兒 +886 912-345-678\n兒子 0912345678')).toEqual(['+886 912-345-678', '0912345678'])
+    expect(phonesIn('團號 1234,房號 1203')).toEqual([])
+    for (const x of [...illness, ...foods, ...needs]) { expect(/[一-龯々]/.test(reading(x.j)), x.j).toBe(false); expect(mp3.has(`${x.a}.mp3`), x.j).toBe(true) }
+    expect(surface(foodLine(foods.slice(0, 2).map(x => x.j), true).j)).toBe('この人は牛肉と豚肉が食べられません。')
+    expect(readState('{"v":1,"done":{},"cards":{},"trip":{"fav":[],"pal":{"med":"藥"}}}').trip).toMatchObject({ tour: '', need: [], pal: { med: '藥', food: [], need: [] } })
   })
   it('舊的紀錄打開後會補上新欄位', () => { expect(readState('{"v":1,"done":{},"cards":{}}').trip.fav).toEqual([]) })
 })
