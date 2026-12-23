@@ -3,6 +3,7 @@ import { onStopAll, play, setBusy, stop } from '../lib/audio'
 import { kanaRoma, surface, type Part } from '../lib/kana'
 import { lineAt, loadYT, videoId, type Player } from '../lib/youtube'
 import { get, put, useStore } from '../lib/store'
+import { native, ytLogin } from '../lib/native'
 import { Head, Lyric, Roma } from './bits'
 
 export type SingLine = { j: string; z?: string; a?: string; say?: string; parts?: Part[] }
@@ -20,6 +21,7 @@ export function Sing({ title, lines, video, back }: { title: string; lines: Sing
   const [sync, setSync] = useState(false)
   const [link, setLink] = useState('')
   const [bad, setBad] = useState('')
+  const [acc, setAcc] = useState<boolean | null>(null), [accMsg, setAccMsg] = useState(''), [reload, setReload] = useState(0)
   const box = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null), pl = useRef<Player | null>(null), timer = useRef(0)
   const live = useRef({ i, on, again, slow, marking }); live.current = { i, on, again, slow, marking: marking || sync }
   const yt = video?.yt, t = video?.t ?? [], times = useRef(t); times.current = t
@@ -74,7 +76,18 @@ export function Sing({ title, lines, video, back }: { title: string; lines: Sing
       if (s.again && n === s.i + 1 && tt[s.i] != null) p.seekTo(tt[s.i]!, true); else setI(n)
     }, 150)
     return () => { dead = true; clearInterval(id); setBusy(false); try { pl.current?.destroy() } catch { /* 已經關掉了 */ } pl.current = null }
-  }, [yt])
+  }, [yt, reload])
+
+  // 登入付費的 YouTube:登入或登出後重新載入影片,新的狀態才會生效
+  useEffect(() => { if (native && yt) ytLogin.status().then(r => setAcc(r.signedIn), () => {}) }, [yt])
+  const account = async (what: 'open' | 'logout') => {
+    pause(); setAccMsg('')
+    try {
+      const r = await ytLogin[what]()
+      setAcc(r.signedIn); setReload(n => n + 1)
+      setAccMsg(what === 'logout' ? '已經登出了。' : r.signedIn ? '登入好了，按播放試試看。' : r.rejected ? 'Google 不讓 App 裡面登入，這個方法不能用。影片還是可以照常播。' : '還沒有登入，影片還是可以照常播。')
+    } catch { setAccMsg('登入畫面沒有打開，再按一次試試。') }
+  }
 
   const jump = (n: number) => {
     if (n < 0 || n >= lines.length) return
@@ -102,6 +115,7 @@ export function Sing({ title, lines, video, back }: { title: string; lines: Sing
   return <main className={yt ? 'sing vid' : 'sing'}><Head title={title} back={back} />
     {yt && <div className="video" ref={box} />}
     {bad && <p className="note warn" role="alert">{bad}</p>}
+    {native && yt && acc !== null && !marking && !sync && <details className="card"><summary>{acc ? 'YouTube 已登入' : '影片有廣告？'}</summary>{acc ? <><p>如果這個帳號是付費會員，影片應該不會有廣告。</p><button className="btn plain" onClick={() => account('logout')}>登出 YouTube</button></> : <><p>有付費的 YouTube 帳號，可以在這裡登入。</p><p className="muted">打開的是 Google 的登入頁，密碼不會存在這個 App。登入完按右上角的「完成」。</p><button className="btn" onClick={() => account('open')}>登入 YouTube</button></>}{accMsg && <p className="note" role="status">{accMsg}</p>}</details>}
     {video && !yt && <details className="card"><summary>加上 YouTube 影片，跟著原曲唱</summary><p className="muted">在 YouTube 按「分享」，複製連結，貼到這裡。</p><label>影片連結<input value={link} onChange={e => setLink(e.target.value)} inputMode="url" placeholder="https://youtu.be/…" /></label>{link && !videoId(link) && <p className="note warn">這看起來不像 YouTube 連結。</p>}<button className="btn" disabled={!videoId(link)} onClick={() => { pause(); video.save({ yt: videoId(link)!, t: [] }); setI(0) }}>用這支影片</button></details>}
     {timed && !marking && !sync && <details className="card"><summary>歌詞和歌聲對不上？</summary><p>按一次就會把整首一起對好，不用一句一句調。</p><button className="btn" onClick={startSync}>從頭對一次</button><p className="muted">只差一點點的話：</p><div className="row nowrap"><button className="btn plain" onClick={() => shift(0.5)}>歌詞慢一點</button><button className="btn plain" onClick={() => shift(-0.5)}>歌詞快一點</button></div></details>}
     {yt && !timed && !marking && <div className="note"><p>要先對一次時間，歌詞才會跟著跑。播放影片，每唱到新的一句就按一下，只要做一次。</p><button className="btn" onClick={() => { setI(0); setMarking(true); pl.current?.seekTo(0, true); pl.current?.playVideo() }}>開始對時間</button></div>}

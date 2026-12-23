@@ -1,6 +1,6 @@
 import { TextToSpeech } from '@capacitor-community/text-to-speech'
 import { App } from '@capacitor/app'
-import { Capacitor } from '@capacitor/core'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 
@@ -29,6 +29,9 @@ export const voice = {
   install: () => TextToSpeech.openInstall().catch(() => {}),
 }
 if (native) voice.check()
+type YtState = { signedIn: boolean; rejected?: boolean }
+/** 在 App 裡登入 YouTube,付費會員的影片才不會有廣告。只拿得到「有沒有登入」 */
+export const ytLogin = registerPlugin<{ status(): Promise<YtState>; open(): Promise<YtState>; logout(): Promise<YtState> }>('YouTubeLogin')
 /** 手機的返回鍵:回上一頁,在首頁就收到背景 */
 export function backKey() {
   if (native) App.addListener('backButton', () => { if (location.hash.length > 1) history.back(); else App.minimizeApp() })

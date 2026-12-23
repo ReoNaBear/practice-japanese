@@ -97,6 +97,14 @@ await test('關掉、清除瀏覽器資料、蓋過安裝後,紀錄都還在', a
 const YT = v => `(async()=>{if(!window.YT?.Player)await new Promise((ok,no)=>{window.onYouTubeIframeAPIReady=ok;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>no(new Error('連不上'));document.head.append(s)});return new Promise(ok=>{const d=document.createElement('div');document.body.prepend(d);const p=new YT.Player(d,{videoId:'${v}',width:300,height:200,playerVars:{playsinline:1},events:{onReady:()=>{p.mute();p.playVideo()},onStateChange:e=>e.data===1&&ok('播放中'),onError:e=>ok('錯誤 '+e.data)}});setTimeout(()=>ok('等太久'),20000)})})()`
 sh('cmd', 'connectivity', 'airplane-mode', 'disable'); await wait(6000)
 log('  App 網址 ' + await js('location.origin'))
+await test('YouTube 登入畫面:打得開、關得掉,沒登入就說沒登入', async () => {
+  const P = 'window.Capacitor.Plugins.YouTubeLogin'
+  assert(await js(P + '.status().then(r=>r.signedIn)') === false, '還沒登入卻說登入了')
+  await js(`void ${P}.open().then(r=>{window.__yt=r})`); await wait(9000); shot('yt-login')
+  assert(await tap(/text="完成"/), '沒有「完成」按鈕'); await until(() => js('!!window.__yt'), '關不掉')
+  assert(await js('window.__yt.signedIn') === false, '沒登入卻說登入了')
+  assert(await js(P + '.logout().then(r=>r.signedIn)') === false, '登出不對'); assert((await js(`localStorage['mama-nihongo']`)).includes('測試歌'), '登出把紀錄清掉了')
+})
 for (const v of ['M7lc1UVf-VE', 'jNQXAC9IVRw']) await test('YouTube ' + v, async () => { const r = await js(YT(v)); shot('youtube'); assert(r === '播放中', r) }, false)
 await test('對照:一般 Chrome 的 YouTube', async () => {
   const { default: puppeteer } = await import('puppeteer-core'), { createServer } = await import('node:http')
