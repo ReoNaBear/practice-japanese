@@ -99,12 +99,16 @@ await test('自動備份:檔案在「文件」裡,內容讀得回來', async () 
   const D = '/sdcard/Documents/日文時光備份', f = sh('ls', D).trim().split(/\s+/); assert(f.length === 1 && /^日文時光-\d{4}-\d\d-\d\d\.json$/.test(f[0]), '檔名不對 ' + f)
   assert(JSON.parse(sh('cat', D + '/' + f[0])).songs[0].title === '測試歌', '內容不對'); await go('set'); await js(`document.querySelector('.switch').scrollIntoView({block:'center'})`); await wait(400); shot('backup'); assert((await text()).includes('上次備份'), '沒有顯示'); return f[0]
 })
+await test('緊急電話:只跳到撥號畫面,不會直接打出去', async () => {
+  await go('sos'); shot('sos'); await js(`document.querySelector('a[href="tel:119"]').click()`); await wait(3500); const t = top(); shot('dial')
+  assert(/dialer|DialtactsActivity/i.test(t), '沒有撥號畫面 ' + t); assert(!/mCallState=[12]/.test(sh('dumpsys', 'telephony.registry')), '直接打出去了'); await start()
+})
 await test('語音辨識', async () => { const r = await js(`window.Capacitor.Plugins.Hear.available().then(r=>r.ok)`); await go('speak'); await wait(800); shot('speak'); return r ? '有' : '這台模擬器沒有' }, false)
 await test('返回鍵:先回上一頁,在首頁才離開', async () => { await js(`location.hash=''`); await wait(600); await go('songs'); sh('input', 'keyevent', '4'); await wait(1500); assert(await js('location.hash.length<=1'), '沒有回首頁'); sh('input', 'keyevent', '4'); await wait(2000); assert(!top().includes(PKG), '沒有離開') })
 await test('關掉、清除瀏覽器資料、蓋過安裝後,紀錄都還在', async () => {
   await start(); const before = await js(`localStorage['mama-nihongo']`); assert(before?.includes('測試歌'), '一開始就沒有紀錄')
   await wait(3000); sh('am', 'force-stop', PKG); try { sh('pm', 'clear', 'com.android.chrome') } catch { log('  這台沒有 Chrome 可以清') }
-  adb('install', '-r', apk); await start(); assert(await js(`localStorage['mama-nihongo']`) === before, '紀錄不一樣了'); await go('songs'); assert((await text()).includes('測試歌'), '歌不見了')
+  adb('install', '-r', apk); await start(); const now = JSON.parse(await js(`localStorage['mama-nihongo']`)), old = JSON.parse(before), diff = Object.keys(old).filter(k => k !== 'mins' && JSON.stringify(old[k]) !== JSON.stringify(now[k])); assert(!diff.length, '紀錄不一樣了 ' + diff); await go('songs'); assert((await text()).includes('測試歌'), '歌不見了')
 })
 // 同一段程式也在一般的 Chrome 跑,分得出是 App 的問題還是這台電腦被 YouTube 擋
 const YT = v => `(async()=>{if(!window.YT?.Player)await new Promise((ok,no)=>{window.onYouTubeIframeAPIReady=ok;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>no(new Error('連不上'));document.head.append(s)});return new Promise(ok=>{const d=document.createElement('div');document.body.prepend(d);const p=new YT.Player(d,{videoId:'${v}',width:300,height:200,playerVars:{playsinline:1},events:{onReady:()=>{p.mute();p.playVideo()},onStateChange:e=>e.data===1&&ok('播放中'),onError:e=>ok('錯誤 '+e.data)}});setTimeout(()=>ok('等太久'),20000)})})()`

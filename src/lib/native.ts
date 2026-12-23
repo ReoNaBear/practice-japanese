@@ -39,5 +39,5 @@ export const backupFile = registerPlugin<{ save(o: { name: string; text: string 
 export const ear = registerPlugin<{ available(): Promise<{ ok: boolean }>; start(): Promise<{ texts: string[] }>; stop(): Promise<void>; cancel(): Promise<void> }>('Hear')
 /** 手機的返回鍵:回上一頁,在首頁就收到背景 */
 export function backKey() {
-  if (native) App.addListener('backButton', () => { if (location.hash.length > 1) history.back(); else App.minimizeApp() })
+  if (native) App.addListener('backButton', () => { const show = document.querySelector<HTMLElement>('[data-show] .head .btn'); if (show) show.click(); else if (location.hash.length > 1) history.back(); else App.minimizeApp() })
 }

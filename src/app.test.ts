@@ -10,7 +10,7 @@ import { canReview, dailyQs, week } from './pages/Learn'
 import { kanaPool, kanaTest } from './pages/Kana'
 import { priceQs } from './pages/More'
 import { judge, kanjiNum } from './lib/speech'
-import { allergyLine } from './pages/Trip'
+import { allergyLine, sickLine } from './pages/Trip'
 import { tick } from './lib/rest'
 import { checkFree, checkStroke, type P } from './lib/strokes'
 import { analyzeLine, spoken, useTokenizer } from './lib/analyze'
@@ -18,7 +18,7 @@ import { kanaOf, kanjiWords } from './lib/kanji'
 import { allSongs, findSongs } from './lib/find'
 import { lookQ, mock, readQ, score, type Pack } from './lib/practice'
 import { packQs, shortZh, songQs } from './lib/songquiz'
-import { type Lesson, allergens, prices, signs, phrases, kanaAudio, lessons, songs, folk, stages, strokes } from './lib/course'
+import { type Lesson, illness, trips, allergens, prices, signs, phrases, kanaAudio, lessons, songs, folk, stages, strokes } from './lib/course'
 
 describe('假名', () => {
   it('羅馬拼音', () => {
@@ -155,6 +155,12 @@ describe('常錯的字', () => {
     const s = { ...readState(null), cards: { 'w:x': c, 'w:y': { b: 1, d: 1, m: 1 } } }
     expect(weakKeys(s)).toEqual(['w:x'])
     expect(miss(miss(c, true), true)).toEqual({ b: 1, d: 7 })
+  })
+  it('旅行句子都有標唸法、中文和聲音', () => {
+    expect(trips.flatMap(t => t.sents).length).toBeGreaterThan(130); expect(new Set(trips.map(t => t.title)).size).toBe(trips.length)
+    for (const s of trips.flatMap(t => t.sents)) { expect(/[一-龯々]/.test(reading(s.j)), s.j).toBe(false); expect(s.z.length).toBeGreaterThan(1); expect(fs.existsSync(`public/audio/${s.a}.mp3`), s.j).toBe(true) }
+    expect(surface(sickLine(illness.slice(0, 2).map(x => x.j)).j)).toBe('私は高血圧と糖尿病があります。'); expect(sickLine([illness[2].j], true).z).toBe('這個人有心臟病。')
+    expect(readState('{"v":1,"done":{},"cards":{},"trip":{"fav":[],"hotel":"舊"}}').trip).toMatchObject({ hotel: '舊', sick: [], pal: { med: '' }, rate: 0.2 })
   })
   it('舊的紀錄打開後會補上新欄位', () => { expect(readState('{"v":1,"done":{},"cards":{}}').trip.fav).toEqual([]) })
 })

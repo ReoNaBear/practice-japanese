@@ -89,8 +89,16 @@ for (const n of [5, 4, 3]) {
 // 招牌、過敏原、價錢聽力
 const body = f => lines(f).filter(l => l[0] !== '#').map(l => l.split('|'))
 const signs = body('signs').map(([kind, j, sub, z, more]) => ({ kind, sub, more, ...item(j, z) }))
+// 旅行句子:「# 場面」下面「! 提醒」和「日文|中文」。不算在課程裡,不會影響進度
+const trips = []
+for (const l of lines('trip')) {
+  if (l.startsWith('# ')) trips.push({ title: l.slice(2), tips: [], sents: [] })
+  else if (l.startsWith('! ')) trips.at(-1).tips.push(l.slice(2))
+  else { const [j, z] = l.split('|'); if (!z) throw new Error('缺中文:' + l); trips.at(-1).sents.push(item(j, z)) }
+}
+const illness = body('illness').map(([j, z]) => item(j, z))
 const allergens = body('allergens').map(([j, z]) => item(j, z))
-const phrases = Object.fromEntries([['hotel', 'ここへ 行[い]って ください。', '請載我到這裡。'], ['sos', 'この 番号[ばんごう]に 電話[でんわ]して ください。', '請打這個電話。'], ['med', 'この 薬[くすり]を 飲[の]んで います。', '我正在吃這些藥。']].map(([k, j, z]) => [k, item(j, z)]))
+const phrases = Object.fromEntries([['hotel', 'ここへ 行[い]って ください。', '請載我到這裡。'], ['sos', 'この 番号[ばんごう]に 電話[でんわ]して ください。', '請打這個電話。'], ['med', 'この 薬[くすり]を 飲[の]んで います。', '我正在吃這些藥。'], ['medpal', 'この 人[ひと]は この 薬[くすり]を 飲[の]んで います。', '這個人正在吃這些藥。']].map(([k, j, z]) => [k, item(j, z)]))
 /** 金額的唸法,百和千有變音:300 さんびゃく、800 はっぴゃく、3000 さんぜん */
 function yen(n) {
   const K = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'], R = ['', 'いち', 'に', 'さん', 'よん', 'ご', 'ろく', 'なな', 'はち', 'きゅう']
@@ -125,7 +133,7 @@ fs.writeFileSync('public/data/practice.json', JSON.stringify({ cloze, texts, alt
 // 資料檔的版本:內容有變,手機才會抓新的
 const ver = crypto.createHash('sha1')
 for (const f of ['public/data/zhdict.json', 'public/data/practice.json', 'public/data/vocab/n5.json', 'public/data/vocab/n4.json', 'public/data/vocab/n3.json']) ver.update(fs.readFileSync(f))
-const course = { ver: ver.digest('hex').slice(0, 8), signs, allergens, phrases, prices, vocab, stages, folk, songs, kanaAudio }
+const course = { ver: ver.digest('hex').slice(0, 8), signs, allergens, illness, trips, phrases, prices, vocab, stages, folk, songs, kanaAudio }
 fs.writeFileSync('src/data/course.json', JSON.stringify(course))
 fs.writeFileSync('content/audio-list.json', JSON.stringify(Object.fromEntries(audio), null, 0))
 const n = stages.map(s => `${s.title} ${s.lessons.length} 課`).join('、')

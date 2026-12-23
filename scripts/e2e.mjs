@@ -215,7 +215,7 @@ const flows = {
   async 小抄() {
     const p = await open('notes')
     await click(p, '蛋'); await click(p, '花生'); assert((await text(p)).includes('我對蛋、花生過敏'), '過敏句子不對')
-    await p.type('textarea', 'テストホテル\n東京都1-2-3'); await p.click('h1'); await wait(100)
+    await p.type('textarea[aria-label^=飯店]', 'テストホテル\n東京都1-2-3'); await p.click('h1'); await wait(100)
     await click(p, '放大給對方看'); await wait(100); assert((await text(p)).includes('東京都1-2-3'), '地址沒出現'); await shot(p, 'note-big')
     await p.goto(URL0 + '#talk'); await p.waitForFunction(() => document.querySelector('details'))
     await p.evaluate(() => { document.querySelectorAll('details')[1].open = true; document.querySelectorAll('details')[1].querySelector('.item').click() })
@@ -224,6 +224,17 @@ const flows = {
     const s = (await store(p)).trip; assert(s.fav.length === 1 && s.allergy.length === 2 && s.hotel.includes('東京都'), '小抄沒存 ' + JSON.stringify(s))
     assert(!(await text(p)).includes('就會出現在這裡。\n在日本'), '收藏沒出現')
     return ''
+  },
+  async 旅行() {
+    const p = await open('talk'); await noOverflow(p, '旅行'); await shot(p, 'trip')
+    await p.type('.find input', '廁所'); await wait(100); assert((await text(p)).includes('最近的廁所在哪裡'), '找不到句子'); await shot(p, 'trip-find')
+    await p.evaluate(() => scrollTo(0, 400)); await wait(50); const y = await p.evaluate(() => scrollY); await p.evaluate(() => [...document.querySelectorAll('main:not([hidden]) .item')].find(x => x.innerText.includes('最近的廁所')).click()); await wait(150); assert(await p.$('[data-show]'), '沒有放大'); await shot(p, 'trip-show')
+    await p.click('[data-show] .head .btn'); await wait(150); assert(Math.abs((await p.evaluate(() => scrollY)) - y) < 5 && await p.$eval('.find input', e => e.value) === '廁所', '返回後位置跑掉')
+    await p.evaluate(() => { location.hash = 'sos' }); await wait(150); assert(await p.$$eval('a[href^=tel]', e => e.map(x => x.getAttribute('href')).join()) === 'tel:119,tel:110,tel:05038162787,tel:08010097179', '電話不對'); await noOverflow(p, '緊急'); await shot(p, 'sos')
+    await p.evaluate(() => { location.hash = 'money' }); await wait(150); await p.type('input', '1500'); assert((await text(p)).includes('大約 300 元台幣'), '換算不對'); await p.$$eval('input', e => e[1].focus()); await p.keyboard.down('Control'); await p.keyboard.press('a'); await p.keyboard.up('Control'); await p.keyboard.type('0.21'); assert((await text(p)).includes('大約 315 元台幣'), '改匯率沒有用'); await shot(p, 'money')
+    await p.evaluate(() => { location.hash = 'pack' }); await wait(150); await click(p, '護照'); await wait(50); assert((await store(p)).trip.pack[0] === '護照' && (await text(p)).includes('已經好了 1 樣'), '打勾沒存'); await shot(p, 'pack')
+    await p.evaluate(() => { location.hash = 'notes' }); await wait(150); await click(p, '高血壓'); await click(p, '一起去的人'); await click(p, '糖尿病'); await click(p, '花生'); assert((await text(p)).includes('這個人有糖尿病') && (await text(p)).includes('這個人對花生過敏'), '一起去的人句子不對'); await shot(p, 'notes2')
+    const t = (await store(p)).trip; assert(t.sick.length === 1 && t.pal.sick[0].startsWith('糖尿病') && t.pal.allergy.length === 1 && !t.allergy.length, '兩個人的資料混在一起'); return ''
   },
   async 跟唱() {
     const p = await open('folk/f6'); await click(p, '跟著一句一句唱'); await wait(200); await noOverflow(p, '跟唱')
@@ -276,7 +287,7 @@ const flows = {
   // 手機把字型和螢幕都放大時
   async 手機放大() {
     const seed = `localStorage['mama-fs']='1.6';localStorage['mama-nihongo']=localStorage['mama-nihongo']??JSON.stringify({v:1,done:{h1:1},cards:{},set:{size:1,romaji:true},songs:[{id:'t1',title:'長い名前の歌でも大丈夫かな',artist:'歌手の名前',text:Array(9).fill('もっと違う季節に会いたかった').join('\\n'),fix:{}}]})`
-    for (const h of ['', 'course', 'kana', 'write/あ', 'songs', 'talk', 'notes', 'more', 'set', 'lesson/h11', 'kanatest', 'review', 'speak', 'n4', 'n4d/read', 'n4d/g', 'text/r3', 'text/l6', 'mock', 'my/t1']) {
+    for (const h of ['', 'course', 'kana', 'write/あ', 'songs', 'talk', 'notes', 'sos', 'money', 'pack', 'more', 'set', 'lesson/h11', 'kanatest', 'review', 'speak', 'n4', 'n4d/read', 'n4d/g', 'text/r3', 'text/l6', 'mock', 'my/t1']) {
       const p = await open(h, seed, 320, 640); await wait(/^(n4|text|mock)/.test(h) ? 700 : 150); await noOverflow(p, '放大 ' + h)
       const cut = await p.$$eval('button,.btn,summary,h1,h2', es => es.filter(e => e.clientWidth && e.offsetParent && e.scrollWidth > e.clientWidth + 3).map(e => e.innerText.slice(0, 12)))
       assert(!cut.length, `放大 ${h} 字被切掉:${cut}`)

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { downloadAll, missing } from '../lib/offline'
-import { autoBackup, lastBackup } from '../lib/auto'
+import { autoBackup, lastBackup, onBackup } from '../lib/auto'
 import { native, reminder, saveFile } from '../lib/native'
 import { get, put, readState, useStore, type State } from '../lib/store'
 import { go, Head } from '../ui/bits'
@@ -35,7 +35,8 @@ function Remind() {
 }
 function AutoBackup() {
   const { set } = useStore(), on = !set.noBackup, [l, setL] = useState(lastBackup)
-  const flip = async (v: boolean) => { put({ set: { ...get().set, noBackup: !v } }); if (v) { await autoBackup(true); setL(lastBackup()) } }
+  useEffect(() => onBackup(() => setL(lastBackup())), [])
+  const flip = async (v: boolean) => { put({ set: { ...get().set, noBackup: !v } }); if (v) await autoBackup(true) }
   return <div className="card"><button className="switch" role="switch" aria-checked={on} onClick={() => flip(!on)}><span className="grow">自動備份</span><span className="muted small">{on ? '開' : '關'}</span><i aria-hidden /></button>
     <p>每天自動存一份到手機的「文件／日文時光備份」，留最近 7 天。移除 App 後檔案還在，用下面的「打開備份檔」就能找回來。</p>
     {on && l && <p className={l.ok ? 'muted' : 'note warn'}>{l.ok ? `上次備份：${l.day}` : '上次沒有備份成功，請先用下面的「存成檔案」。'}</p>}
