@@ -97,6 +97,17 @@ await test('關掉、清除瀏覽器資料、蓋過安裝後,紀錄都還在', a
 const YT = v => `(async()=>{if(!window.YT?.Player)await new Promise((ok,no)=>{window.onYouTubeIframeAPIReady=ok;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>no(new Error('連不上'));document.head.append(s)});return new Promise(ok=>{const d=document.createElement('div');document.body.prepend(d);const p=new YT.Player(d,{videoId:'${v}',width:300,height:200,playerVars:{playsinline:1},events:{onReady:()=>{p.mute();p.playVideo()},onStateChange:e=>e.data===1&&ok('播放中'),onError:e=>ok('錯誤 '+e.data)}});setTimeout(()=>ok('等太久'),20000)})})()`
 sh('cmd', 'connectivity', 'airplane-mode', 'disable'); await wait(6000)
 log('  App 網址 ' + await js('location.origin'))
+await test('手機把字型和螢幕放大,版面跟著變', async () => {
+  const size = () => js('parseFloat(getComputedStyle(document.documentElement).fontSize)'), before = await size()
+  sh('settings', 'put', 'system', 'font_scale', '1.5'); sh('wm', 'density', '540'); await wait(4000); await start(); await wait(1500)
+  try {
+    assert(await size() > before, '字沒有變大'); assert(await js(`document.documentElement.hasAttribute('data-tight')`), '沒有換排法')
+    for (const h of ['', 'songs', 'kana', 'set']) { await go(h); shot('zoom-' + (h || 'home')); assert(await js('document.documentElement.scrollWidth<=innerWidth+1'), h + ' 橫向超出') }
+    // 系統沒有再另外放大一次:版面用的字級和實際畫出來的要一樣
+    const k = await js(`(()=>{const s=document.createElement('span');s.style.cssText='font-size:100px;position:absolute';s.textContent='字';document.body.append(s);const w=s.getBoundingClientRect().width;s.remove();return w})()`)
+    assert(k < 115, '系統又放大了一次 ' + k); return before + ' → ' + await size()
+  } finally { sh('settings', 'put', 'system', 'font_scale', '1.0'); sh('wm', 'density', 'reset'); await wait(4000); await start() }
+})
 await test('YouTube 登入畫面:打得開、關得掉,沒登入就說沒登入', async () => {
   const P = 'window.Capacitor.Plugins.YouTubeLogin'
   assert(await js(P + '.status().then(r=>r.signedIn)') === false, '還沒登入卻說登入了')

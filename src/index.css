@@ -3,9 +3,11 @@
   --bg: #f5f2e9; --card: #fcfaf4; --soft: #eae9dd; --line: #cfd1c0;
   --fg: #40524b; --strong: #293f37; --muted: #56675f;
   --acc: #3f6b59; --acc-soft: #e1ece1; --good: #466b3e; --good-soft: #e5eddd; --warn: #7a5a1c; --warn-soft: #f2e8ce;
-  color-scheme: light; font-size: 20px;
+  color-scheme: light; --base: 21px;
+  /* --fs 是手機設定的字型大小;一行至少留十一二個字,再大就要一直換行了 */
+  font-size: min(calc(var(--base) * var(--fs, 1)), 8.4vw, 36px);
 }
-html[data-size='0'] { font-size: 18px } html[data-size='1'] { font-size: 21px } html[data-size='2'] { font-size: 25px }
+html[data-size='0'] { --base: 18px } html[data-size='2'] { --base: 25px }
 * { box-sizing: border-box }
 body { margin: 0; background: var(--bg); color: var(--fg); font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif; line-height: 1.7; -webkit-text-size-adjust: 100% }
 [lang='ja'] { font-family: 'Hiragino Sans', 'Noto Sans JP', 'Noto Sans CJK JP', 'Yu Gothic UI', Meiryo, sans-serif; color: var(--strong) }
@@ -34,12 +36,12 @@ main { max-width: 720px; margin: 0 auto; padding: calc(1rem + var(--safe)) 1rem 
 .row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center } .row > .grow { flex: 1 1 8rem }
 .bar { height: .6rem; border-radius: 9px; background: var(--soft); overflow: hidden } .bar i { display: block; height: 100%; background: var(--acc); border-radius: 9px }
 nav.tabs { position: fixed; inset: auto 0 0; background: var(--card); border-top: 1px solid var(--line); display: flex; justify-content: center; padding: .3rem .3rem calc(.3rem + env(safe-area-inset-bottom)); z-index: 5 }
-nav.tabs button { flex: 0 1 140px; min-height: 3.2rem; border-radius: 14px; font-weight: 600; font-size: min(.92rem, 4.4vw); padding: 0 .1rem; color: var(--muted) }
+nav.tabs button { flex: 0 1 140px; min-height: 3.2rem; border-radius: 14px; font-weight: 600; font-size: min(.92rem, 5.2vw); padding: 0 .1rem; color: var(--muted) }
 nav.tabs button[aria-current] { background: var(--acc-soft); color: var(--strong) }
 .item { width: 100%; text-align: left; display: flex; gap: .8rem; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: .7rem .9rem; min-height: 3.6rem }
 .item .grow { flex: 1; min-width: 0 } .item.next { border: 2px solid var(--acc); background: var(--acc-soft) }
 .tag { font-size: .82rem; font-weight: 600; color: var(--good); background: var(--good-soft); padding: .1rem .6rem; border-radius: 9px; white-space: nowrap }
-.jp { font-size: 1.9rem; line-height: 2; font-weight: 500; overflow-wrap: anywhere } .jp.big { font-size: 2.6rem } .jp.mid { font-size: 1.45rem }
+.jp { font-size: 1.9rem; line-height: 2; font-weight: 500; overflow-wrap: anywhere } .jp.big { font-size: min(2.6rem, 12vw) } .jp.mid { font-size: 1.45rem }
 ruby rt { font-size: .5em; color: var(--acc); font-weight: 500; user-select: none }
 .wd { display: inline-block; margin-right: .35em }
 .huge { font-size: 6.5rem; line-height: 1.2; font-weight: 500 }
@@ -63,7 +65,7 @@ summary::after { content: '＋ 打開' / ''; flex: none; font-size: .88rem; padd
 .line.hear { width: 100%; text-align: left; position: relative; padding-right: 2.6rem } .line.hear::after, button.say::after { content: '🔊' / ''; position: absolute; right: .5rem; top: 50%; transform: translateY(-50%) } button.say { position: relative; padding-right: 2.8rem }
 .switch { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 3.2rem; text-align: left; font-weight: 600; color: var(--strong); border: 1px solid var(--line); border-radius: 14px; padding: .3rem .9rem } .switch .grow { flex: 1 }
 .switch i { flex: none; width: 3.2rem; height: 1.8rem; border-radius: 1rem; background: #b9c0b0; position: relative } .switch i::after { content: ''; position: absolute; width: 1.4rem; height: 1.4rem; left: .2rem; top: .2rem; border-radius: 50%; background: var(--card); transition: left .15s } .switch[aria-checked='true'] i { background: var(--acc) } .switch[aria-checked='true'] i::after { left: 1.6rem }
-.deck .seg { flex-wrap: nowrap } .deck .seg button { flex: 1 1 0; font-size: min(.95rem, 4.2vw); white-space: nowrap } .deck .row .btn { font-size: min(1.05rem, 4.8vw); min-height: 3.1rem; white-space: nowrap } .ly { scroll-margin: 5rem 0 12rem }
+.deck .seg { flex-wrap: nowrap } .deck .seg button { flex: 1 1 0; font-size: min(.95rem, 5vw); white-space: nowrap } .deck .seg:has(:nth-child(4)) button { font-size: min(.95rem, 4.2vw) } .deck .row .btn { font-size: min(1.05rem, 5.6vw); min-height: 3.1rem; white-space: nowrap } .ly { scroll-margin: 5rem 0 12rem }
 /* 假名上的羅馬拼音 */
 .kr { line-height: 1.25 } .kr .c, .kr .k { display: inline-block; text-align: center; padding-top: .15em } .kr .c i { display: block; font: 500 .78rem/1.15 system-ui, sans-serif; color: var(--muted); padding: 0 .12em; user-select: none } .kr .f { display: block; font-size: .62em; color: var(--acc) }
 .pitch { font-size: 1.15rem; line-height: 1.5; color: var(--strong) } .pitch span { display: inline-block; padding: .1rem .12em; border: 0 solid var(--acc) } .pitch .hi { border-top-width: 3px } .pitch .lo { border-bottom-width: 3px; border-bottom-color: var(--line) } .pitch .drop { border-right-width: 3px } .pitch .rise { border-left-width: 3px }
@@ -75,3 +77,17 @@ main.sing { padding-bottom: 21rem } .video { position: sticky; top: var(--safe);
 .lyrics { display: grid; gap: .3rem } .ly { text-align: left; padding: .4rem .8rem; border-radius: 16px; border: 2px solid transparent; opacity: .72 } .ly.now { opacity: 1; background: var(--acc-soft); border-color: var(--acc) } .ly.now .jp { font-size: 1.9rem }
 .sheet.deck { z-index: 6 } .row.nowrap { flex-wrap: nowrap } .row.nowrap > .btn { flex: 1 1 0; width: auto; padding: .4rem }
 .parts { padding-left: 1.6rem; margin: .4rem 0 } .parts li { margin: .5rem 0; line-height: 1.7 }
+/* 字放很大或螢幕很窄時:縮留白和按鈕高度,把空間留給字 */
+[data-tight] main { padding-left: .55rem; padding-right: .55rem; gap: .7rem } [data-tight] .card { padding: .75rem .7rem; gap: .6rem; border-radius: 16px }
+[data-tight] .head { min-height: calc(3.1rem + var(--safe)); margin: calc(-1rem - var(--safe)) -.55rem 0; padding: calc(.25rem + var(--safe)) .55rem .25rem; gap: .5rem } [data-tight] .head .btn { min-height: 2.5rem; padding: .2rem .6rem }
+[data-tight] .item { padding: .55rem .6rem; gap: .5rem } [data-tight] .item.nav::after { width: 1.5rem; height: 1.5rem; font-size: 1.2rem }
+[data-tight] .item:has(> .tag, > .muted) { flex-wrap: wrap; position: relative; padding-right: 2.4rem } [data-tight] .item:has(> .tag, > .muted) > .grow { flex: 1 1 100% } [data-tight] .item.nav:has(> .tag, > .muted)::after { position: absolute; right: .5rem; top: 50%; transform: translateY(-50%) }
+[data-tight] summary::after { content: '＋' / ''; padding: .2rem .55rem } [data-tight] details[open] > summary::after { content: '－' / '' }
+[data-tight] .card > details:not(.card), [data-tight] .sheet details { padding: .2rem .5rem } [data-tight] .note { padding: .6rem .7rem }
+[data-tight] nav.tabs { padding-top: .15rem; padding-bottom: calc(.15rem + env(safe-area-inset-bottom)) } [data-tight] nav.tabs button { min-height: 2.5rem }
+[data-tight] .cell { padding: .1rem 0; font-size: min(1.7rem, 11vw) } [data-tight] .huge { font-size: min(6.5rem, 38vw) } [data-tight] .jp.big { font-size: min(2.6rem, 14.5vw); line-height: 1.8 } [data-tight] .line .btn { min-height: 2.4rem; padding: .2rem .55rem }
+[data-tight] .seg button { flex-basis: 3rem; min-height: 2.6rem } [data-tight] .sheet { padding: .6rem .7rem calc(.6rem + env(safe-area-inset-bottom)) } [data-tight] .sheet > div { gap: .45rem }
+[data-tight] .deck .row .btn, [data-tight] .deck .seg button { min-height: 2.3rem } [data-tight] .ly { padding: .3rem .5rem } [data-tight] .ly.now .muted { font-size: .88rem; line-height: 1.45 } [data-tight] .ly.now .jp { font-size: min(1.6rem, 11vw); line-height: 1.8 } [data-tight] .video { max-height: 27vh }
+/* 收起來時不要在下面多留一塊空白 */
+details.card:not([open]) { gap: 0 }
+.line .row .btn { padding: .4rem .75rem }

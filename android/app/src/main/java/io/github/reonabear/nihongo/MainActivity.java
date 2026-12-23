@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(TextScalePlugin.class);
         registerPlugin(YouTubeLoginPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);

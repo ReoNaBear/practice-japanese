@@ -36,14 +36,22 @@ function SongFiles() {
     <p className="muted small">也可以用文字檔加歌：檔名寫成「歌名-歌手.txt」，裡面放日文歌詞，可以一次選很多個。</p></details>
 }
 function MyList({ xs }: { xs: MySong[] }) {
-  return <div className="opts">{xs.map(m => <button key={m.id} className="item nav" onClick={() => go('my/' + m.id)}><span className="grow"><b lang="ja">{m.title}</b><br /><span className="muted small" lang="ja">{m.artist}</span></span></button>)}</div>
+  return <div className="opts">{xs.map(m => <button key={m.id} id={'s-' + m.id} className="item nav" onClick={() => { was.id = m.id; go('my/' + m.id) }}><span className="grow"><b lang="ja">{m.title}</b><br /><span className="muted small" lang="ja">{m.artist}</span></span></button>)}</div>
+}
+// 從歌裡返回時,回到剛才打開的清單和那首歌
+const was = { open: '', id: '' }
+function Fold({ k, t, open, children }: { k: string; t: string; open?: boolean; children: React.ReactNode }) {
+  return <details className="card" open={open || was.open === k} onToggle={e => { if (e.currentTarget.open) was.open = k; else if (was.open === k) was.open = '' }}><summary>{t}</summary>{children}</details>
 }
 export function Songs() {
+  useEffect(() => { if (was.id) document.getElementById('s-' + was.id)?.scrollIntoView({ block: 'center' }) }, [])
   const s = useStore(), mine = s.songs.filter(m => !m.show), shows = s.songs.filter(m => m.show)
+  const paste = <div className="card"><h2>放進自己喜歡的歌</h2><p>把歌詞貼上來，app 會幫每個漢字標唸法，點一下就有中文意思。</p><button className="btn main" onClick={() => go('import')}>貼上歌詞</button></div>
   return <main><Head title="聽歌學日文" />
-    <div className="card"><h2>放進自己喜歡的歌</h2><p>把歌詞貼上來，app 會幫每個漢字標唸法，點一下就有中文意思。</p><button className="btn main" onClick={() => go('import')}>貼上歌詞</button></div>
-    {mine.length > 0 && <details className="card" open><summary>我的歌（{mine.length}）</summary><MyList xs={mine} /></details>}
-    {shows.length > 0 && <details className="card"><summary>節目版（{shows.length}）</summary><p className="muted">比賽和節目上唱的版本，歌詞照影片裡唱的段落排好了，可以跟著影片唱。</p>{[...new Set(shows.map(m => m.show!))].map(t => <div key={t}><h3 lang="ja">{t}</h3><MyList xs={shows.filter(m => m.show === t)} /></div>)}</details>}
+    {!s.songs.length && paste}
+    {mine.length > 0 && <Fold k="mine" t={`我的歌（${mine.length}）`} open={mine.length < 9 && !shows.length}><MyList xs={mine} /></Fold>}
+    {shows.length > 0 && <Fold k="show" t={`節目版（${shows.length}）`}><p className="muted">比賽和節目上唱的版本，歌詞照影片裡唱的段落排好了，可以跟著影片唱。</p>{[...new Set(shows.map(m => m.show!))].map(t => <div key={t}><h3 lang="ja">{t}</h3><MyList xs={shows.filter(m => m.show === t)} /></div>)}</Fold>}
+    {s.songs.length > 0 && paste}
     <SongFiles />
     <details className="card" open={!s.songs.length}><summary>完整歌詞：日本童謠和老歌（{folk.length}）</summary><p className="muted">旋律慢、句子短，最適合第一次開口唱。</p><div className="opts">{folk.map(f => <button key={f.id} className="item nav" onClick={() => go('folk/' + f.id)}><span className="grow"><b lang="ja">{f.title}</b><br /><span className="muted small" lang="ja">{f.read}</span></span></button>)}</div></details>
     {GROUPS.map(([g, t]) => { const xs = songs.filter(x => x.group === g); return <details key={g} className="card"><summary>{t}（{xs.length}）</summary><div className="opts">{xs.map(x => { const n = x.words.filter(w => 'w:' + w.j in s.cards).length; return <button key={x.id} className="item nav" onClick={() => go('song/' + x.id)}><span className="grow"><b lang="ja">{x.title}</b><br /><span className="muted small" lang="ja">{x.artist}</span></span><span className="muted small">{n}/{x.words.length} 字</span></button> })}</div></details> })}
@@ -112,13 +120,13 @@ export function MySongPage({ id }: { id: string }) {
   const word = (ps: Piece[], k: number) => (s.set.lyRoma ? <KanaRoma s={ps[k].ruby} tail={ps[k].tail} next={ps[k + 1]?.ruby} /> : <Jp s={ps[k].ruby} />)
   const pickW = (p: Piece) => { setSel(p); setFix(''); say(spoken([p])) }
   return <main style={sel ? { paddingBottom: '22rem' } : undefined}><Head title={m.title} back={() => go('songs')} />
+    {st !== 'bad' && <button className="btn main" disabled={st !== 'ok'} onClick={() => { scrollTo(0, 0); setSing(true) }}>{st === 'ok' ? '跟唱' : '歌詞準備中…'}</button>}
     {m.show ? <p className="note">這是{m.artist}在<span lang="ja">「{m.show}」</span>唱的版本，歌詞和順序照影片整理，和原本的歌不太一樣。</p> : <Links t={m.title} a={m.artist} />}
     {others.length > 0 && <details className="card"><summary>{m.show ? '這首歌的其他版本' : '節目版'}（{others.length}）</summary><div className="opts">{others.map(o => <button key={o.id} className="item nav" onClick={() => go('my/' + o.id)}><span className="grow"><b lang="ja">{o.artist}</b><br /><span className="muted small" lang="ja">{o.show ?? '原本的歌'}</span></span></button>)}</div></details>}
     {guide && <SongGuide guide={guide} />}
     {st === 'load' && <p className="note" role="status">正在準備字典，第一次會久一點，請稍等…</p>}
     {st === 'bad' && <div className="note warn" role="alert"><p>字典沒有下載成功，請確認網路後再試一次。</p><button className="btn" onClick={load}>再試一次</button></div>}
     {st === 'ok' && <>
-      <button className="btn main" onClick={() => setSing(true)}>跟唱</button>
       <div className="card"><h2>這首歌有 {uniq.length} 個不同的字，你學過 {known.length} 個</h2><div className="bar"><i style={{ width: `${uniq.length ? (known.length / uniq.length) * 100 : 0}%` }} /></div>{fresh.length > 0 && <button className="btn" onClick={() => add(fresh.slice(0, 8))}>先把 {Math.min(8, fresh.length)} 個新字加進複習</button>}{!hasJaVoice() && <p className="muted small">這台裝置可能沒有日文語音。手機可以到「設定」裡的文字轉語音，下載日文語音。</p>}{native && !hasJaVoice() && <button className="btn plain" onClick={() => voice.install()}>安裝日文語音</button>}</div>
       <div className="card"><RomaSwitch /><p className="muted">👆 有畫線的字都可以點，會出現意思。黃線是還沒學過的字。</p>{lines.map((ps, i) => (ps.length ? <div key={i} className="line"><div className="jp mid" lang="ja">{ps.map((p, k) => (p.zh || p.word ? <button key={k} className={'tok ' + (p.word && !isKnown(p, s.cards) ? 'new' : '')} onClick={() => pickW(p)}>{word(ps, k)}</button> : <span key={k}>{word(ps, k)}</span>))}</div><div className="row"><button className="btn plain small" onClick={() => say(spoken(ps))}>🔊 唸這句</button><a className="btn plain small" target="_blank" rel="noreferrer" href={web('https://translate.google.com/?sl=ja&tl=zh-TW&op=translate&text=', ps.map(p => p.sf).join(''))}>整句翻譯</a></div></div> : <div key={i} style={{ height: '.6rem' }} />))}</div>
       <p className="muted small">唸法和意思由字典自動整理，偶爾會猜錯，歌手唱的才是標準。發現唸法不同時，點那個字就能改。整句翻譯會打開 Google 翻譯。</p>

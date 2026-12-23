@@ -273,6 +273,20 @@ const flows = {
     }
     return ''
   },
+  // 手機把字型和螢幕都放大時
+  async 手機放大() {
+    const seed = `localStorage['mama-fs']='1.6';localStorage['mama-nihongo']=localStorage['mama-nihongo']??JSON.stringify({v:1,done:{h1:1},cards:{},set:{size:1,romaji:true},songs:[{id:'t1',title:'長い名前の歌でも大丈夫かな',artist:'歌手の名前',text:Array(9).fill('もっと違う季節に会いたかった').join('\\n'),fix:{}}]})`
+    for (const h of ['', 'course', 'kana', 'write/あ', 'songs', 'talk', 'notes', 'more', 'set', 'lesson/h11', 'my/t1']) {
+      const p = await open(h, seed, 320, 640); await wait(150); await noOverflow(p, '放大 ' + h)
+      const cut = await p.$$eval('button,.btn,summary,h1,h2', es => es.filter(e => e.clientWidth && e.offsetParent && e.scrollWidth > e.clientWidth + 3).map(e => e.innerText.slice(0, 12)))
+      assert(!cut.length, `放大 ${h} 字被切掉:${cut}`)
+      if (h === 'songs') assert(await p.evaluate(() => document.documentElement.hasAttribute('data-tight')), '沒有換成省空間的排法')
+      if (h !== 'my/t1') continue
+      await ready(p, '跟唱'); await click(p, '跟唱'); await p.evaluate(() => document.querySelectorAll('.ly')[7].click()); await wait(900)
+      const r = await p.evaluate(() => { const q = x => document.querySelector(x).getBoundingClientRect(); return [q('.ly.now').top - q('.head').bottom, q('.deck').top - q('.ly.now').top] })
+      assert(r[0] >= 0 && r[1] > 120, '放大時現在這句被蓋住 ' + r); await shot(p, 'zoom-sing')
+    }
+  },
   async 節目版() {
     const o = { id: 't1', title: '春の歌', artist: '本人', text: '春が来た\n花が咲く\n山に行く', fix: {} }, v = { ...o, id: 'show-1', artist: '参加者', show: '測試節目', text: '花が咲く\n春が来た', yt: 'M7lc1UVf-VE', t: [1, 5], guide: { about: '春天的歌', parts: [], points: [['春[はる]', '春天']] } }
     const p = await open('songs', `if(!localStorage.seeded){localStorage.seeded=1;localStorage['mama-nihongo']=${JSON.stringify(JSON.stringify({ v: 1, done: {}, cards: {}, set: {}, songs: [o, v] }))}}`)

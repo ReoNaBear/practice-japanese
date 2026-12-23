@@ -22,13 +22,22 @@ export function Sing({ title, lines, video, back }: { title: string; lines: Sing
   const [link, setLink] = useState('')
   const [bad, setBad] = useState('')
   const [acc, setAcc] = useState<boolean | null>(null), [accMsg, setAccMsg] = useState(''), [reload, setReload] = useState(0)
-  const box = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null), pl = useRef<Player | null>(null), timer = useRef(0)
+  const box = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null), deck = useRef<HTMLDivElement>(null), pl = useRef<Player | null>(null), timer = useRef(0)
   const live = useRef({ i, on, again, slow, marking }); live.current = { i, on, again, slow, marking: marking || sync }
   const yt = video?.yt, t = video?.t ?? [], times = useRef(t); times.current = t
   const timed = !!yt && t.some(x => x !== null)
 
-  // 目前這句捲到中間
-  useEffect(() => { list.current?.children[i]?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, [i])
+  // 目前這句捲到影片和下方按鈕的中間;這句太長放不下時,至少從頭看得到。剛進來先不捲,上面的說明才看得到
+  useEffect(() => {
+    const e = list.current?.children[i]
+    if (!e || (!i && !on)) return
+    const r = e.getBoundingClientRect(), safe = parseFloat(getComputedStyle(document.body, '::before').height) || 0
+    const head = document.querySelector('.head'), stuck = box.current ?? head
+    const top = safe + (stuck ? stuck.getBoundingClientRect().height - (stuck === head ? safe : 0) : 0) + 6, bottom = (deck.current?.getBoundingClientRect().top ?? innerHeight) - 6
+    const d = r.top - top - Math.max(0, (bottom - top - r.height) / 2)
+    // 離很遠就直接跳過去,慢慢捲會來不及
+    scrollBy({ top: d, behavior: Math.abs(d) > innerHeight ? 'instant' : 'smooth' })
+  }, [i, on, yt])
   // 播放時不讓螢幕自動關掉
   useEffect(() => {
     if (!on) return
@@ -125,7 +134,7 @@ export function Sing({ title, lines, video, back }: { title: string; lines: Sing
         {timed && <button className="btn plain small" onClick={() => { pause(); setI(0); setMarking(true); pl.current?.seekTo(0, true); pl.current?.playVideo() }}>重新對時間</button>}
         {yt && <button className="btn plain small" onClick={() => { pause(); video!.save({ yt: undefined, t: undefined }); setI(0) }}>拿掉影片，改用朗讀</button>}
     </div></details>}
-    <div className="sheet deck"><div>
+    <div className="sheet deck" ref={deck}><div>
       {sync ? <>
         <p className="center">聽到放大的這句開始唱，就按一下</p>
         <button className="btn main" onClick={endSync}>開始唱了</button>
