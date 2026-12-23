@@ -276,7 +276,7 @@ const flows = {
   // 手機把字型和螢幕都放大時
   async 手機放大() {
     const seed = `localStorage['mama-fs']='1.6';localStorage['mama-nihongo']=localStorage['mama-nihongo']??JSON.stringify({v:1,done:{h1:1},cards:{},set:{size:1,romaji:true},songs:[{id:'t1',title:'長い名前の歌でも大丈夫かな',artist:'歌手の名前',text:Array(9).fill('もっと違う季節に会いたかった').join('\\n'),fix:{}}]})`
-    for (const h of ['', 'course', 'kana', 'write/あ', 'songs', 'talk', 'notes', 'more', 'set', 'lesson/h11', 'n4', 'n4d/read', 'n4d/g', 'text/r3', 'text/l6', 'mock', 'my/t1']) {
+    for (const h of ['', 'course', 'kana', 'write/あ', 'songs', 'talk', 'notes', 'more', 'set', 'lesson/h11', 'kanatest', 'review', 'n4', 'n4d/read', 'n4d/g', 'text/r3', 'text/l6', 'mock', 'my/t1']) {
       const p = await open(h, seed, 320, 640); await wait(/^(n4|text|mock)/.test(h) ? 700 : 150); await noOverflow(p, '放大 ' + h)
       const cut = await p.$$eval('button,.btn,summary,h1,h2', es => es.filter(e => e.clientWidth && e.offsetParent && e.scrollWidth > e.clientWidth + 3).map(e => e.innerText.slice(0, 12)))
       assert(!cut.length, `放大 ${h} 字被切掉:${cut}`)
@@ -296,6 +296,23 @@ const flows = {
     assert(t.includes('参加者') && t.includes('「測試節目」') && !t.includes('每一段的意思'), '節目版說明不對'); await noOverflow(p, '節目版歌詞'); await shot(p, 'show-song')
     assert(await p.$$eval('.line .tok', e => e.map(x => x.textContent).join('').indexOf('花') < e.map(x => x.textContent).join('').indexOf('春')), '順序不是節目版的')
     await click(p, '這首歌的其他版本'); await click(p, '本人'); await p.waitForFunction(() => location.hash === '#my/t1' && document.body.innerText.includes('節目版（1）'), { timeout: 5000, polling: 100 })
+    return ''
+  },
+  async 五十音小考() {
+    const p = await open('kana'); await click(p, '五十音小考'); await ready(p, '開始'); await click(p, '混著考'); await click(p, '10 題'); await shot(p, 'kt'); await noOverflow(p, '五十音小考')
+    await click(p, '開始'); await p.waitForSelector('[data-quiz=roma]'); await shot(p, 'kt-roma'); assert((await quiz(p, true)) === 11, '題數不對')
+    let t = await text(p); assert(t.includes('10 題裡第一次就答對 9 題') && t.includes('再考這 1 個字'), '成績不對 ' + t.slice(0, 80)); await shot(p, 'kt-end')
+    await click(p, '再考這 1 個字'); assert((await quiz(p)) === 1, '沒有只考答錯的'); assert((await text(p)).includes('全部都認得'), '全對沒有稱讚')
+    await click(p, '重新選範圍'); await click(p, '學過的'); assert((await text(p)).includes('還沒學過'), '沒學過時沒有說明')
+    return ''
+  },
+  async 每日複習() {
+    const cards = Object.fromEntries([...'あいうえおかきくけこさしすせそ'].map((c, i) => ['k:' + c, { b: 3, d: i < 2 ? 1 : 99999 }]))
+    const p = await open('', `if(!localStorage.seeded){localStorage.seeded=1;localStorage['mama-nihongo']=${JSON.stringify(JSON.stringify({ v: 1, done: { h1: 1 }, cards, set: {} }))}}`)
+    assert((await text(p)).includes('今天的每日複習'), '首頁沒有每日複習'); await shot(p, 'daily-home'); await noOverflow(p, '首頁每日複習')
+    await click(p, '開始複習'); await quiz(p); const t = await text(p); assert(t.includes('今天的複習完成了') && t.includes('有 1 天做了複習'), '複習沒有完成'); await shot(p, 'daily-end')
+    const s = await store(p); assert(Object.keys(s.daily).length === 1 && s.cards['k:あ'].d > 1 && s.cards['k:う'].d === 99999, '複習時間被打亂')
+    await click(p, '回首頁'); assert((await text(p)).includes('今天做完了') && !(await text(p)).includes('今天的每日複習'), '做完後首頁沒有變'); await shot(p, 'daily-done')
     return ''
   },
   async N4練習() {

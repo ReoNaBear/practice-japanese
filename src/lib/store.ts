@@ -18,12 +18,14 @@ export type State = {
   /** 最愛的歌,記的是網址,例如 my/xxx */
   favs: string[]
   /** 模擬考紀錄:日期和各科答對、總題數 */
+  /** 每日複習:第幾天做完、答對幾成 */
+  daily: Record<number, number>
   mocks: { d: number; s: [number, number][] }[]
   trip: { fav: string[]; allergy: string[]; hotel: string; sos: string; med: string }
   set: { size: number; romaji: boolean; lyRoma?: boolean; slow: boolean; rest: number }
 }
 const KEY = 'mama-nihongo'
-const fresh = (): State => ({ v: 1, done: {}, cards: {}, mins: {}, exams: {}, at: null, songs: [], favs: [], mocks: [], trip: { fav: [], allergy: [], hotel: '', sos: '', med: '' }, set: { size: 1, romaji: true, slow: false, rest: 30 } })
+const fresh = (): State => ({ v: 1, done: {}, cards: {}, mins: {}, exams: {}, at: null, songs: [], favs: [], daily: {}, mocks: [], trip: { fav: [], allergy: [], hotel: '', sos: '', med: '' }, set: { size: 1, romaji: true, slow: false, rest: 30 } })
 
 export function readState(text: string | null): State {
   if (!text) return fresh()

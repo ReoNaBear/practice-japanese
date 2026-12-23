@@ -39,6 +39,7 @@ export function More() {
     <Row to="drill/weak" t="常錯的字" d={n ? `有 ${n} 個字比較容易忘，一起多看幾次` : '目前沒有，很棒'} />
     <Row to="price" t="聽價錢" d="聽店員說多少錢" />
     <Row to="drill/sign" t="認招牌" d="看牌子，選意思" />
+    <Row to="kanatest" t="五十音小考" d="聽聲音選字、看字選唸法" />
     <Row to="n4" t="N4 練習和模擬考" d="漢字、文法填空、短文、聽對話" />
   </main>
 }

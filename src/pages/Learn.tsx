@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { lessonById, lessons, loadVocab, PHASES, phaseLessons, phaseStages, strokes, vocab, wordIndex, type Item, type Lesson, type Line, type Phase } from '../lib/course'
-import { answer, dueKeys, finishLesson, get, put, today, useStore } from '../lib/store'
+import { answer, dueKeys, finishLesson, get, practice, put, today, useStore, weakKeys, type State } from '../lib/store'
 import { ORIGIN, romaji, surface, toHira } from '../lib/kana'
 import { playAll } from '../lib/audio'
 import { Bar, go, Head, Jp, Listen, Pitch, playItem, Record, Roma } from '../ui/bits'
 import { WritePad } from '../ui/WritePad'
-import { kanaQ, orderQ, playKana, Quiz, shuffle, wordQ, writeQ, type Q } from '../ui/Quiz'
+import { kanaQ, orderQ, overlap, playKana, Quiz, romaQ, shuffle, wordQ, writeQ, type Q } from '../ui/Quiz'
 
 export const nextLesson = (done: Record<string, number>) => lessons.find(l => !(l.id in done))
 
@@ -18,15 +18,17 @@ export function Home() {
   const due = dueKeys(s, d).length, next = nextLesson(s.done), ph = phaseOf(s.done), all = phaseLessons(ph), count = all.filter(l => l.id in s.done).length, set = nextSet(ph, s.done)
   const doneToday = Object.values(s.done).includes(d)
   const h = new Date().getHours()
+  const daily = canReview(s, d) && !(d in s.daily)
   const weeks = Math.ceil((all.length - count) / 3)
   return <main>
     <Head title={`${h < 11 ? '早安' : h < 18 ? '午安' : '晚安'}，今天也慢慢來`} right={<button className="btn plain" onClick={() => go('set')}>設定</button>} />
     <div className="card">
-      {due > 0 ? <><h2>先複習 {Math.min(due, 20)} 個學過的字</h2><p className="muted">大約 5 分鐘，忘記也沒關係，會再出現。</p><button className="btn main" onClick={() => go('review')}>開始複習</button></>
+      {daily ? <><h2>今天的每日複習</h2><p>題目都從你學過的內容裡出，大約 5 分鐘。</p><p className="muted small">忘記也沒關係，會再出現。</p><button className="btn main" onClick={() => go('review')}>開始複習</button></>
         : next ? <><h2>{doneToday ? '今天的課上完了，很棒！' : '今天的課'}</h2><p>{doneToday ? '可以休息，也可以去聽一首歌。還想學的話，下一課是：' : ''}<b>{next.title}</b></p><p className="muted small">這階段的第 {all.indexOf(next) + 1} 課，大約 10 到 15 分鐘，中途離開也會記得位置。</p><button className={doneToday ? 'btn' : 'btn main'} onClick={() => go('lesson/' + next.id)}>{s.at?.id === next.id ? '接著上次繼續' : '開始上課'}</button></>
         : <><h2>全部的課都上完了，恭喜！</h2><p>接下來每天複習一下，挑喜歡的歌慢慢看。</p></>}
     </div>
-    {due > 0 && next && <button className="item nav" onClick={() => go('lesson/' + next.id)}><span className="grow"><b>下一課：{next.title}</b><br /><span className="muted small">複習完再來上</span></span></button>}
+    {!daily && canReview(s, d) && <button className="item nav" onClick={() => go('review')}><span className="grow"><b>每日複習</b><br /><span className="muted small">今天做完了。{due > 0 ? `還有 ${due} 個字可以複習` : '想多練一輪也可以'}</span></span></button>}
+    {daily && next && <button className="item nav" onClick={() => go('lesson/' + next.id)}><span className="grow"><b>下一課：{next.title}</b><br /><span className="muted small">複習完再來上</span></span></button>}
     {set && <button className="item nav" onClick={() => go('lesson/' + set.id)}><span className="grow"><b>新單字：{set.title}</b><br /><span className="muted small">N{ph.level} 主題單字，{set.n} 個字</span></span></button>}
     <button className="item nav" onClick={() => go('more')}><span className="grow"><b>多練一點</b><br /><span className="muted small">聽力、常錯的字、認招牌、N4 模擬考</span></span></button>
     <button className="item nav" onClick={() => go('songs')}><span className="grow"><b>聽歌學日文</b><br /><span className="muted small">歌王的歌、恰克與飛鳥、日本經典</span></span></button>
@@ -140,16 +142,31 @@ export function Exam({ n }: { n: number }) {
 
 /** 複習卡轉成題目;自己從歌詞加進來的字用裝置語音 */
 export const cardItem = (key: string): Item | null => { const j = key.slice(2), w = wordIndex.get(j), c = get().cards[key]; return w ?? (c?.z ? { j, z: c.z, a: c.a ?? '' } : null) }
-export function Review() {
-  const [qs] = useState<Q[]>(() => {
-    const s = get(), kana = Object.keys(s.cards).filter(k => k[0] === 'k').map(k => k.slice(2))
-    return dueKeys(s).slice(0, 20).flatMap((k, i): Q[] => {
-      if (k[0] === 'k') { const c = k.slice(2), kata = toHira(c) !== c; const near = [...kana.filter(x => (toHira(x) !== x) === kata), ...(kata ? 'アイウエオ' : 'あいうえお')]; return [s.cards[k].b >= 2 && i % 2 === 0 && strokes[c] ? writeQ(c, near) : kanaQ(c, near)] }
-      const w = cardItem(k); return w ? [wordQ(w, [], i)] : []
-    })
+const DAILY = 20
+/** 今天剛學的明天才開始複習 */
+const older = (s: State, day: number) => Object.keys(s.cards).filter(k => !(s.cards[k].b === 1 && s.cards[k].d > day))
+export const canReview = (s: State, day = today()) => older(s, day).length > 0
+/** 每日複習:該複習的 → 常錯的 → 學過的其他字,再加幾句學過的句子。都不會超出學過的範圍 */
+export function dailyQs(s: State = get(), day = today()): Q[] {
+  const due = dueKeys(s, day), old = older(s, day), sents = shuffle(lessons.filter(l => l.id in s.done && s.done[l.id] < day).flatMap(l => l.sents)), some = sents.slice(0, 4)
+  const keys = [...new Set([...due.slice(0, DAILY - some.length), ...weakKeys(s).filter(k => old.includes(k)).slice(0, 4), ...shuffle(old)])].slice(0, DAILY - some.length)
+  const kana = Object.keys(s.cards).filter(k => k[0] === 'k').map(k => k.slice(2))
+  const words = keys.flatMap((k, i): Q[] => {
+    if (k[0] === 'k') { const c = k.slice(2), kata = toHira(c) !== c, near = [...kana.filter(x => (toHira(x) !== x) === kata), ...(kata ? 'アイウエオ' : 'あいうえお')].filter(x => x !== c); return [s.cards[k].b >= 2 && i % 3 === 0 && strokes[c] ? writeQ(c, near) : i % 3 === 1 ? romaQ(c, near) : kanaQ(c, near)] }
+    const w = cardItem(k); return w ? [wordQ(w, [], i)] : []
   })
-  const [r, setR] = useState<number | null>(null)
-  const more = dueKeys(useStore()).length
-  if (!qs.length || r !== null) return <main><div className="card center"><div style={{ fontSize: '3.5rem' }} aria-hidden>🍀</div><h1>{r === null ? '現在沒有要複習的字' : '複習完成'}</h1>{r !== null && <p>{qs.length} 題裡第一次就答對 {r} 題。忘記的字明天會再見面。</p>}{more > 0 && r !== null && <p className="muted">還有 {more} 個字，想休息的話明天再看也可以。</p>}<button className="btn main" onClick={() => go('')}>回首頁</button></div></main>
-  return <main><Head title="複習" back={() => go('')} /><Quiz qs={qs} onAnswer={answer} onDone={setR} /></main>
+  const lines = some.map((x, i): Q => (i % 2 === 0 && x.j.split(' ').length >= 3 ? orderQ(x) : { ...wordQ(x, sents, 1), key: 's:' + x.j, pool: [...sents, ...lessons.flatMap(l => l.sents).slice(0, 40)].filter(y => y.j !== x.j && !overlap(y.z, x.z)).map(y => y.z) }))
+  return [...words, ...lines]
 }
+export function Review() {
+  const s = useStore(), day = today()
+  const [qs, setQs] = useState(() => dailyQs()), [due] = useState(() => new Set(dueKeys(get())))
+  const [r, setR] = useState<number | null>(null)
+  const more = dueKeys(s).length
+  const again = () => { due.clear(); dueKeys(get()).forEach(k => due.add(k)); setQs(dailyQs()); setR(null); scrollTo(0, 0) }
+  if (!qs.length) return <main><Head title="每日複習" back={() => go('')} /><div className="card center"><div style={{ fontSize: '3.5rem' }} aria-hidden>🍀</div><h1>還沒有可以複習的字</h1><p>今天學的課，明天開始會出現在這裡。</p><button className="btn main" onClick={() => go('')}>回首頁</button></div></main>
+  if (r !== null) return <main><div className="card center"><div style={{ fontSize: '3.5rem' }} aria-hidden>🍀</div><h1>今天的複習完成了</h1><p>{qs.length} 題裡第一次就答對 {r} 題。忘記的字之後會再見面。</p><p className="muted">最近 7 天，有 {week(s, day)} 天做了複習。</p>{more > 0 && <p className="muted">還有 {more} 個字，想休息的話明天再看也可以。</p>}<button className="btn main" onClick={() => go('')}>回首頁</button><button className="btn plain" onClick={again}>再練一輪</button></div></main>
+  // 還沒到複習日的字只算練習,不會打亂原本的複習時間
+  return <main><Head title="每日複習" back={() => go('')} /><Quiz key={qs[0].key + qs.length} qs={qs} onAnswer={(k, ok) => (due.has(k) ? answer : practice)(k, ok)} onDone={x => { setR(x); put({ daily: { ...get().daily, [day]: Math.max(get().daily[day] ?? 0, Math.round((x / qs.length) * 100)) } }) }} /></main>
+}
+export const week = (s: State, day: number) => Array.from({ length: 7 }, (_, i) => day - i).filter(d => d in s.daily).length

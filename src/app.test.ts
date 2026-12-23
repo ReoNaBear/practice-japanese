@@ -6,6 +6,8 @@ import { get, grade, GAP, miss, put, readState, today, weakKeys, type Card } fro
 import { addPackedSongs, mergeSongs, readSongs } from './lib/songfile'
 import { songGuide } from './lib/songguide'
 import { lineAt, videoId } from './lib/youtube'
+import { canReview, dailyQs, week } from './pages/Learn'
+import { kanaPool, kanaTest } from './pages/Kana'
 import { priceQs } from './pages/More'
 import { allergyLine } from './pages/Trip'
 import { tick } from './lib/rest'
@@ -63,6 +65,30 @@ describe('N4 練習', () => {
     const qs = mock(pack), all = score(qs, qs.map(q => q.ans))
     expect(all).toEqual([[20, 20], [17, 17], [6, 6]]); expect(score(qs, [])).toEqual([[0, 20], [0, 17], [0, 6]])
     for (const q of qs) expect(q.opts.filter(o => o === q.ans), q.q.key).toHaveLength(1)
+  })
+})
+describe('五十音小考和每日複習', () => {
+  const snd = (r: string) => (r === 'wo' ? 'o' : r)
+  it('每題有四個唸法不同的選項,平假名和片假名不混', () => {
+    expect(kanaPool('h', 'base')).toHaveLength(46); expect(kanaPool('both', 'voiced')).toHaveLength(50); expect(kanaPool('k', 'mine', { 'k:ア': 1, 'k:あ': 1 })).toEqual(['ア'])
+    for (let n = 0; n < 15; n++) for (const s of ['h', 'k'] as const) for (const r of ['base', 'voiced', 'yoon'] as const) for (const q of kanaTest(kanaPool(s, r), 999)) {
+      const names = q.type === 'roma' ? q.pool : q.pool.map(x => romaji(x)), me = snd(romaji(q.ch!))
+      expect(new Set(names.map(snd).filter(x => x !== me)).size, q.ch + ' ' + q.type + q.pool).toBeGreaterThan(2)
+      if (q.type === 'kana') for (const x of q.pool) expect(/[ァ-ヶ]/.test(x), q.ch).toBe(s === 'k')
+    }
+  })
+  it('只從學過的範圍出題,該複習的一定在裡面', () => {
+    const day = 100, l = lessons.find(x => x.id === 'li1') ?? lessons.find(x => x.sents.length > 2)!, other = lessons.find(x => x.id === 'gr5')!
+    const cards: Record<string, Card> = Object.fromEntries([...[...'あいうえおかきくけこ'].map(c => 'k:' + c), ...l.words.map(w => 'w:' + w.j)].map((k, i) => [k, { b: 3, d: i < 3 ? 99 : 110 }]))
+    cards['w:' + other.words[0].j] = { b: 1, d: 101 }
+    const s = readState(JSON.stringify({ v: 1, done: { [l.id]: 90, [other.id]: 100 }, cards, daily: { 100: 80, 94: 90, 93: 50 } }))
+    for (let n = 0; n < 30; n++) {
+      const ks = dailyQs(s, day).map(q => q.key)
+      expect(new Set(ks).size).toBe(ks.length); expect(ks.length).toBeLessThanOrEqual(20); for (const k of 'あいう') expect(ks).toContain('k:' + k)
+      for (const k of ks) expect(k[0] === 's' ? l.sents.some(x => 's:' + x.j === k) : k in cards && k !== 'w:' + other.words[0].j, k).toBe(true)
+    }
+    expect(week(s, day)).toBe(2)
+    expect(canReview(readState(JSON.stringify({ v: 1, done: {}, cards: { 'k:あ': { b: 1, d: 101 } } })), day)).toBe(false)
   })
 })
 describe('找歌和聽歌認字', () => {

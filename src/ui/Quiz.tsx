@@ -5,7 +5,7 @@ import { hasKanji, reading, romaji, surface, toHira } from '../lib/kana'
 import { WritePad } from './WritePad'
 import { Bar, Jp, playItem, Roma } from './bits'
 
-export type Q = { key: string; type: 'hear' | 'mean' | 'say' | 'kana' | 'order' | 'write' | 'sign' | 'read' | 'look' | 'fill'; item?: Item; ch?: string; pool: string[]; ans?: string; blank?: string; why?: string; hint?: string }
+export type Q = { key: string; type: 'hear' | 'mean' | 'say' | 'kana' | 'order' | 'write' | 'sign' | 'read' | 'look' | 'fill' | 'roma'; item?: Item; ch?: string; pool: string[]; ans?: string; blank?: string; why?: string; hint?: string }
 export const shuffle = <T,>(a: T[]): T[] => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]] } return b }
 export const playKana = (k: string, slow?: boolean) => play(kanaAudio[toHira(k)], k, slow)
 
@@ -25,6 +25,10 @@ export function wordQ(w: Item, near: Item[], i: number): Q {
   return { key: 'w:' + w.j, type, item: w, pool: type === 'say' ? pool.map(x => x.j) : pool.map(x => x.z) }
 }
 export const kanaQ = (k: string, near: string[]): Q => ({ key: 'k:' + k, type: 'kana', ch: k, pool: near })
+/** を和お、ぢ和じ聽起來一樣,不能同時當選項 */
+const soundOf = (r: string) => (r === 'wo' ? 'o' : r)
+/** 看字選唸法 */
+export const romaQ = (k: string, near: string[]): Q => ({ key: 'k:' + k, type: 'roma', ch: k, ans: romaji(k), pool: near.map(x => romaji(x)) })
 export const writeQ = (k: string, near: string[]): Q => ({ key: 'k:' + k, type: 'write', ch: k, pool: near })
 export const orderQ = (s: Item): Q => ({ key: 's:' + s.j, type: 'order', item: s, pool: [] })
 
@@ -49,12 +53,12 @@ export function Quiz({ qs, onAnswer, onDone }: { qs: Q[]; onAnswer?: (key: strin
   const q = list[i], w = q.item
   const chunks = useMemo(() => (q.type === 'order' ? shuffle(w!.j.split(' ').map((t, n) => ({ t, n }))) : []), [i])
   const ans = q.ans ?? (q.ch ? q.ch : q.type === 'say' ? w!.j : w!.z)
-  const opts = useMemo(() => pick(ans, q.pool, q.ch ? k => romaji(k) : x => x), [i])
+  const opts = useMemo(() => pick(ans, q.pool, q.type === 'roma' ? soundOf : q.ch ? k => soundOf(romaji(k)) : x => x), [i])
   const sound = (slow?: boolean) => (q.ch ? playKana(q.ch, slow) : playItem(w!, slow))
-  useEffect(() => { if (q.ch || q.type === 'hear') sound() }, [i])
+  useEffect(() => { if ((q.ch && q.type !== 'roma') || q.type === 'hear') sound() }, [i])
   const settle = (ok: boolean, label: string) => {
     if (got) return
-    setGot(label); if (!q.ch) sound()
+    setGot(label); if (!q.ch || q.type === 'roma') sound()
     if (!first.current.has(q.key)) { first.current.set(q.key, ok); onAnswer?.(q.key, ok) }
     if (!ok) setList([...list, q.type === 'write' ? { ...q, type: 'kana' } : q])
   }
@@ -70,22 +74,23 @@ export function Quiz({ qs, onAnswer, onDone }: { qs: Q[]; onAnswer?: (key: strin
   return (
     <div className="card" data-quiz={q.type} data-answer={ans}>
       <Bar v={i / list.length} />
-      <p className="muted">{{ kana: '聽聲音，選出是哪一個字', hear: '聽聲音，選出意思', mean: '這是什麼意思？', say: '日文怎麼說？', order: '照順序點，排成一句日文', write: '聽聲音，把字寫出來', sign: '這個牌子是什麼意思？', read: '這個字怎麼唸？', look: '漢字怎麼寫？', fill: '空格裡要放哪一個？' }[q.type]}</p>
+      <p className="muted">{{ kana: '聽聲音，選出是哪一個字', hear: '聽聲音，選出意思', mean: '這是什麼意思？', say: '日文怎麼說？', order: '照順序點，排成一句日文', write: '聽聲音，把字寫出來', sign: '這個牌子是什麼意思？', read: '這個字怎麼唸？', roma: '這個字怎麼唸？', look: '漢字怎麼寫？', fill: '空格裡要放哪一個？' }[q.type]}</p>
       <div className="center card" style={{ border: 0, padding: '.4rem' }}>
         {q.type === 'sign' && <><SignBoard s={w as Sign} />{got && <><Jp s={w!.j} cls="jp mid" />{(w as Sign).more && <p className="muted">{(w as Sign).more}</p>}</>}</>}
         {q.type === 'mean' && <><Jp s={w!.j} cls="jp big" /><Roma s={w!.j} /></>}
         {(q.type === 'say' || q.type === 'order') && <h2 style={{ fontSize: '1.5rem' }}>{w!.z}</h2>}
+        {q.type === 'roma' && <span lang="ja" className="huge">{q.ch}</span>}
         {q.type === 'read' && <><span lang="ja" className="jp big">{surface(w!.j)}</span>{got && <h2>{w!.z}</h2>}</>}
         {q.type === 'look' && <><span lang="ja" className="jp big">{reading(w!.j)}</span><h2>{w!.z}</h2></>}
         {q.type === 'fill' && <><Blank s={q.blank!} fill={got ? ans : undefined} />{q.hint ? <p>少掉的字是「{q.hint}」的意思</p> : got && <p>{w!.z}</p>}</>}
         {q.type === 'hear' && got && <Jp s={w!.j} cls="jp big" />}
-        {(q.ch || q.type === 'hear' || q.type === 'mean' || got) && <div className="row" style={{ justifyContent: 'center' }}><button className="btn" onClick={() => sound()}>🔊 再聽一次</button><button className="btn plain" onClick={() => sound(true)}>慢慢唸</button></div>}
+        {((q.ch && q.type !== 'roma') || q.type === 'hear' || q.type === 'mean' || got) && <div className="row" style={{ justifyContent: 'center' }}><button className="btn" onClick={() => sound()}>🔊 再聽一次</button><button className="btn plain" onClick={() => sound(true)}>慢慢唸</button></div>}
       </div>
       {q.type === 'write' ? <><p className="center"><b style={{ fontSize: '1.5rem' }}>{romaji(q.ch!)}</b>　（{toHira(q.ch!) === q.ch ? '平假名' : '片假名'}）</p><WritePad key={i} ch={q.ch!} exam={ok => settle(ok, ok ? 'ok' : 'no')} /></> : q.type === 'order' ? <>
         <div className="chips note" aria-label="排好的句子">{built.map(x => <span key={x} className="chip"><Jp s={chunks[x].t} /></span>)}</div>
         <div className="chips">{chunks.map((c, x) => <button key={x} data-n={c.n} className={'chip ' + (built.includes(x) ? 'used' : '')} disabled={built.includes(x) || !!got} onClick={() => madeWord(x)}><Jp s={c.t} /></button>)}</div>
         {!got && built.length > 0 && <button className="btn plain" onClick={() => setBuilt(built.slice(0, -1))}>退回一格</button>}
-      </> : <div className={'opts ' + (q.type === 'kana' ? 'two' : '')}>
+      </> : <div className={'opts ' + (['kana', 'roma'].includes(q.type) ? 'two' : '')}>
         {opts.map(o => <button key={o} disabled={!!got} className={`opt ${q.type === 'kana' ? 'kana' : ''} ${got && o === ans ? 'good' : got === o ? 'miss' : ''}`} onClick={() => settle(o === ans, o)}>{['kana', 'say', 'read', 'look', 'fill'].includes(q.type) ? <Jp s={o} cls={hasKanji(o) || q.type === 'read' ? 'jp mid' : ''} /> : o}</button>)}
       </div>}
       {got && <><div className={'note ' + (right ? 'good' : 'warn')} role="status">{right ? '答對了！' : <>沒關係，正確的是「{q.ch ? <><span lang="ja">{q.ch}</span>（{romaji(q.ch)}）</> : <Jp s={q.type === 'fill' ? ans : w!.j} />}{!q.ch && q.type !== 'fill' && `　${w!.z}`}」，等一下會再出現一次。</>}{q.why && <p>{q.why}</p>}</div><button className="btn main" onClick={next}>下一題</button></>}
