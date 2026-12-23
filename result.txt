@@ -1,0 +1,26 @@
+網頁元件 Chrome/124.0.6367.219 防止螢幕關閉 true
+✓ 首頁 
+✓ 先斷網,其他功能都要能用 
+✓ 發音 
+✓ N3 單字課 
+✓ 歌詞解析 
+  支援日文 true
+△ 唸自己貼的歌詞(系統語音) Error: Failed to read text.
+    at returnResult (<anonymous>:952:32)
+    at win.androidBridge.onmessage (<anonymous>:927:21)
+✓ 跟唱會一句一句往下走 
+✓ 錄音:會詢問麥克風,允許後錄得到 
+✓ 備份會叫出分享 
+✓ 每天提醒:同意通知後會排時間,也跳得出來 
+✓ 自動備份:檔案在「文件」裡,內容讀得回來 日文時光-2026-12-23.json
+✓ 緊急電話:只跳到撥號畫面,不會直接打出去 
+✓ 語音辨識 有
+✓ 返回鍵:先回上一頁,在首頁才離開 
+✓ 關掉、清除瀏覽器資料、蓋過安裝後,紀錄都還在 
+  App 網址 https://reonabear.github.io
+✓ 手機把字型和螢幕放大,版面跟著變 21 → 26.88
+✓ YouTube 登入畫面:打得開、關得掉,沒登入就說沒登入 
+△ YouTube M7lc1UVf-VE 錯誤 150
+△ YouTube jNQXAC9IVRw 錯誤 150
+✓ 對照:一般 Chrome 的 YouTube 錯誤 150、錯誤 150
+全部通過
